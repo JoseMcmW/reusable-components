@@ -1,0 +1,180 @@
+name: auth-login
+
+on:
+  pull_request:
+    paths:
+      - "auth-login/**"
+      - ".github/workflows/auth-login.yml"
+  push:
+    branches: [main]
+    paths:
+      - "auth-login/**"
+      - ".github/workflows/auth-login.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auth-login-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: node:26.14.0-bookworm-slim
+    services:
+      postgres:
+        image: postgres:18.7-bookworm
+        env:
+          POSTGRES_USER: auth
+          POSTGRES_PASSWORD: auth
+          POSTGRES_DB: auth_login_test
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U auth -d auth_login_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # Throwaway values for the ephemeral CI environment
+      DATABASE_URL: postgresql://auth:auth@postgres:5432/auth_login_test
+      APP_URL: http://localhost:5173
+      COOKIE_SECRET: ci-only-cookie-secret-0123456789abcdef
+      COOKIE_SECURE: "false"
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      MAIL_FROM: "App <no-reply@example.com>"
+    defaults:
+      run:
+        working-directory: auth-login
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install system packages
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl
+
+      - name: Install dependencies
+        run: npm ci
+
+      # "npm run --workspaces" fails when no workspace exists yet
+      - name: Detect workspaces
+        id: workspaces
+        run: |
+          found=false
+          for w in contract backend frontend e2e; do
+            if [ -f "$w/package.json" ]; then found=true; fi
+          done
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+          if [ "$found" = false ]; then
+            echo "::notice::No workspaces yet: lint, typecheck, tests and build are skipped"
+          fi
+
+      # --if-present would silently skip a missing script and leave the job green.
+      # e2e is exempt: its suite runs separately (test:e2e).
+      - name: Require workspace scripts
+        if: steps.workspaces.outputs.found == 'true'
+        run: |
+          node -e '
+            const { existsSync, readFileSync } = require("node:fs");
+            const base = ["lint", "typecheck", "test", "build"];
+            const required = { contract: base, backend: [...base, "db:migrate"], frontend: base };
+            let failed = false;
+            for (const [workspace, names] of Object.entries(required)) {
+              const file = `${workspace}/package.json`;
+              if (!existsSync(file)) continue;
+              const scripts = JSON.parse(readFileSync(file, "utf8")).scripts ?? {};
+              const missing = names.filter((name) => !scripts[name]);
+              if (missing.length) {
+                console.log(`::error::${workspace} is missing required scripts: ${missing.join(", ")}`);
+                failed = true;
+              }
+            }
+            process.exit(failed ? 1 : 0);
+          '
+
+      # The other workspaces import the compiled contract
+      - name: Build contract
+        if: steps.workspaces.outputs.found == 'true'
+        run: if [ -f contract/package.json ]; then npm run build -w contract; fi
+
+      - name: Lint
+        if: steps.workspaces.outputs.found == 'true'
+        run: npm run lint
+
+      - name: Typecheck
+        if: steps.workspaces.outputs.found == 'true'
+        run: npm run typecheck
+
+      - name: Apply migrations
+        if: steps.workspaces.outputs.found == 'true'
+        run: if [ -f backend/package.json ]; then npm run db:migrate -w backend; fi
+
+      - name: Test
+        if: steps.workspaces.outputs.found == 'true'
+        run: npm test
+
+      - name: Build
+        if: steps.workspaces.outputs.found == 'true'
+        run: npm run build
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: auth-login
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Validate Compose file
+        run: docker compose config --quiet
+
+      - name: Build development images
+        run: docker compose build
+
+      - name: Build backend production image
+        run: |
+          if [ -f backend/package.json ]; then
+            docker build -f backend/Dockerfile --target prod --build-context workspace=. backend
+          else
+            echo "::notice::backend workspace not present yet"
+          fi
+
+      - name: Build frontend production image
+        run: |
+          if [ -f frontend/package.json ]; then
+            docker build -f frontend/Dockerfile --target prod --build-context workspace=. frontend
+          else
+            echo "::notice::frontend workspace not present yet"
+          fi
+
+      # Containers run as uid 1000, which differs from the runner user that owns the checkout.
+      # Runs after the production builds so the relaxed modes do not end up in those images.
+      - name: Make the bind mount writable
+        run: chmod -R a+rwX .
+
+      # Services whose workspace exists must become healthy; the others only idle
+      - name: Start the environment
+        run: |
+          docker compose up -d --wait db mail
+          docker compose up -d
+          ready=""
+          idle=""
+          if [ -f backend/package.json ]; then ready="$ready api"; else idle="$idle api"; fi
+          if [ -f frontend/package.json ]; then ready="$ready web"; else idle="$idle web"; fi
+          if [ -n "$ready" ]; then
+            # --no-deps: waiting for web must not require an api that has no workspace yet
+            docker compose up -d --no-deps --wait --wait-timeout 300 $ready || { docker compose ps -a; docker compose logs $ready; exit 1; }
+          fi
+          if [ -n "$idle" ]; then
+            sleep 10
+            for s in $idle; do
+              docker compose ps --status running --services | grep -qx "$s" || { docker compose logs "$s"; exit 1; }
+            done
+          fi
+          docker compose ps
+
+      - name: Stop the environment
+        if: always()
+        run: docker compose down
