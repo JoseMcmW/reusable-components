@@ -18,6 +18,9 @@
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present"
   },
+  "overrides": {
+    "effect": "3.22.6"
+  },
   "devDependencies": {
     "@eslint/js": "~10.0.1",
     "dependency-cruiser": "~18.9.0",

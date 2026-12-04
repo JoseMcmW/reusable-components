@@ -16,6 +16,8 @@
     "rootDir": ".",
     "outDir": "./dist"
   },
+  // Watch mode only. Windows bind mounts deliver no directory events to the dev container, so an
+  // import saved before its file existed was never resolved: poll the directories instead.
   "watchOptions": {
     "watchDirectory": "dynamicPriorityPolling"
   },

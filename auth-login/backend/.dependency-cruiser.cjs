@@ -9,10 +9,14 @@ module.exports = {
       to: { path: '^src/modules/[^/]+/data/' },
     },
     {
-      name: 'application-not-to-prisma',
+      name: 'prisma-only-in-data',
       comment: 'Only data/ talks to Prisma',
       severity: 'error',
-      from: { path: '^src/modules/[^/]+/application/' },
+      from: {
+        path: '^src/',
+        // common/prisma wraps the client and app.module registers it
+        pathNot: ['^src/modules/[^/]+/data/', '^src/common/prisma/', '^src/generated/', '^src/app[.]module[.]ts$'],
+      },
       to: { path: ['(^|node_modules/)@?prisma(/|$)', '^src/generated/prisma/', '^src/common/prisma/'] },
     },
     {
