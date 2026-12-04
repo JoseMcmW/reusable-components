@@ -1,0 +1,28 @@
+{
+  "name": "auth-login",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.14 <27"
+  },
+  "workspaces": [
+    "contract",
+    "backend",
+    "frontend",
+    "e2e"
+  ],
+  "scripts": {
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@eslint/js": "~10.0.1",
+    "dependency-cruiser": "~18.9.0",
+    "eslint": "~10.16.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "~8.74.0"
+  }
+}

@@ -1,0 +1,134 @@
+# Local development environment: PostgreSQL, Mailpit, API and web with reload.
+#
+# api and web wait (idle, reported as unhealthy by api/web healthchecks) until
+# backend/package.json and frontend/package.json exist. Once they do, restart them:
+#   docker compose restart api web
+# Conventions expected from the workspaces:
+#   contract: "build" script (rebuilt when api/web restart)
+#   backend:  "dev" script (watch mode, listens on PORT, serves /api/health)
+#   frontend: "dev" script running Vite (receives --host, --port and --strictPort)
+# Migrations are an explicit step, never run on startup:
+#   docker compose exec api npm run db:migrate -w backend
+
+name: ${COMPOSE_PROJECT_NAME:-auth-login}
+
+services:
+  db:
+    image: postgres:18.7-bookworm
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-auth}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-auth}
+      POSTGRES_DB: ${POSTGRES_DB:-auth_login}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 images keep the data directory below /var/lib/postgresql
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      # TCP check: the temporary server used during initialization only listens on the socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  mail:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      context: ./backend
+      target: dev
+      additional_contexts:
+        workspace: .
+    init: true
+    environment:
+      NODE_ENV: development
+      PORT: "3000"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-auth}:${POSTGRES_PASSWORD:-auth}@db:5432/${POSTGRES_DB:-auth_login}
+      APP_URL: ${APP_URL:-http://localhost:5173}
+      COOKIE_SECRET: ${COOKIE_SECRET:-dev-only-cookie-secret-change-me-0123456789}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
+      SESSION_IDLE_DAYS: ${SESSION_IDLE_DAYS:-7}
+      EMAIL_VERIFICATION_TTL_HOURS: ${EMAIL_VERIFICATION_TTL_HOURS:-24}
+      PASSWORD_RESET_TTL_MINUTES: ${PASSWORD_RESET_TTL_MINUTES:-30}
+      SMTP_HOST: mail
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-App <no-reply@example.com>}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:5173/api/auth/google/callback}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CHOKIDAR_USEPOLLING: ${CHOKIDAR_USEPOLLING:-true}
+      TSC_WATCHFILE: DynamicPriorityPolling
+    ports:
+      - "127.0.0.1:${API_PORT:-3000}:3000"
+    volumes:
+      - .:/app
+      - api_node_modules:/app/node_modules
+      - api_backend_node_modules:/app/backend/node_modules
+      - api_contract_node_modules:/app/contract/node_modules
+      - api_contract_dist:/app/contract/dist
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+
+  web:
+    build:
+      context: ./frontend
+      target: dev
+      additional_contexts:
+        workspace: .
+    init: true
+    environment:
+      API_PROXY_TARGET: http://api:3000
+      CHOKIDAR_USEPOLLING: ${CHOKIDAR_USEPOLLING:-true}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5173}:5173"
+    volumes:
+      - .:/app
+      - web_node_modules:/app/node_modules
+      - web_frontend_node_modules:/app/frontend/node_modules
+      - web_contract_node_modules:/app/contract/node_modules
+      - web_contract_dist:/app/contract/dist
+    depends_on:
+      api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+
+volumes:
+  db_data:
+  api_node_modules:
+  api_backend_node_modules:
+  api_contract_node_modules:
+  api_contract_dist:
+  web_node_modules:
+  web_frontend_node_modules:
+  web_contract_node_modules:
+  web_contract_dist:
