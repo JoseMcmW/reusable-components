@@ -14,6 +14,11 @@ WORKDIR /app
 # Development: sources are bind mounted on /app and dependencies live in volumes.
 FROM base AS dev
 ENV NODE_ENV=development
+# procps provides "ps", which "nest start --watch" needs to stop the previous process
+# before restarting; without it the old server keeps the port (EADDRINUSE)
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends procps \
+  && rm -rf /var/lib/apt/lists/*
 # Volume mount points must belong to the unprivileged user
 RUN mkdir -p node_modules backend/node_modules contract/node_modules contract/dist \
   && chown -R node:node /app
