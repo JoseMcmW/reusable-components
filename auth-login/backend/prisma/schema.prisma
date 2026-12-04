@@ -1,0 +1,84 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum AuthTokenType {
+  email_verification
+  password_reset
+}
+
+model User {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  /// Normalized: trimmed and lowercased, at most 254 characters
+  email           String         @unique
+  /// null: Google-only account (or annulled password)
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  role            Role           @default(user)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  sessions        Session[]
+  tokens          AuthToken[]
+  oauthAccounts   OAuthAccount[]
+
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  /// SHA-256 (hex) of the cookie token; the token itself is never stored
+  tokenHash  String   @unique
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  /// Absolute expiry
+  expiresAt  DateTime
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Single-use tokens
+model AuthToken {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  userId    String        @db.Uuid
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      AuthTokenType
+  /// SHA-256 (hex)
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([userId, type])
+  @@map("auth_tokens")
+}
+
+model OAuthAccount {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  userId            String   @db.Uuid
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "google"
+  provider          String
+  /// `sub` claim
+  providerAccountId String
+  createdAt         DateTime @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@unique([userId, provider])
+  @@map("oauth_accounts")
+}

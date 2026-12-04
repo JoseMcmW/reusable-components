@@ -6,3 +6,4 @@
 **/*.log
 Dockerfile
 .dockerignore
+src/generated

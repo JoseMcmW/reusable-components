@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "isolatedModules": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "esModuleInterop": true,
+    "sourceMap": true,
+    "skipLibCheck": true,
+    "rootDir": ".",
+    "outDir": "./dist"
+  },
+  // Watch mode only. Windows bind mounts deliver no directory events to the dev container, so an
+  // import saved before its file existed was never resolved: poll the directories instead.
+  "watchOptions": {
+    "watchDirectory": "dynamicPriorityPolling"
+  },
+  "include": ["src", "test", "prisma.config.ts", "vitest.config.ts"]
+}
