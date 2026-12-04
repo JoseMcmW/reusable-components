@@ -22,5 +22,7 @@
 | 2026-12-04 | Pantalla base: propuesta B (dividida, oscura, acento ámbar) | Elección del usuario | Jose |
 | 2026-12-04 | Cuenta sin verificar + Google: vincular y anular contraseña y sesiones | Anti-secuestro | Jose |
 | 2026-12-04 | Credenciales de Google: el usuario las carga más adelante | Hasta entonces Google se prueba con dobles | Jose |
+| 2026-12-04 | Un repo privado por componente: `JoseMcmW/auth-login`, solo el login (reemplaza `componentes-reusables`). `CATALOGO.md` queda local en `Componentes reusables` | Pedido del usuario | Jose |
+| 2026-12-04 | Nombres de repos, carpetas, archivos de código y ramas en inglés | Preferencia del usuario | Jose |
 
 ## Aprendizajes

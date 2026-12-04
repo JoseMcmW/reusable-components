@@ -43,7 +43,7 @@ Cada app nueva vuelve a planificar y programar el mismo login. Se necesita una b
 ### H7. Reutilización (objetivo principal)
 - `frontend/`, `backend/`, tests y ejemplo ejecutable con un comando documentado (Docker Compose).
 - `README.md` (instalación, variables, Google OAuth, correo, personalización, limitaciones), `.env.example`, `CHANGELOG.md`.
-- Entrada en `CATALOGO.md`.
+- Entrada en el catálogo local `CATALOGO.md`.
 - Una app nueva lo adopta copiando la carpeta y configurando variables, sin replanificar.
 
 ## Después
