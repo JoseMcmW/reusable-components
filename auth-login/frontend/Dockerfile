@@ -15,7 +15,7 @@ RUN mkdir -p node_modules frontend/node_modules contract/node_modules contract/d
   && chown -R node:node /app
 USER node
 EXPOSE 5173
-CMD ["sh", "-c", "if [ ! -f frontend/package.json ]; then echo 'Waiting: frontend/package.json does not exist yet'; exec sleep infinity; fi; npm ci --no-audit --no-fund && npm run build -w contract && exec npm run dev -w frontend -- --host 0.0.0.0 --port 5173 --strictPort"]
+CMD ["sh", "-c", "if [ ! -f frontend/package.json ]; then echo 'Waiting: frontend/package.json does not exist yet'; exec sleep infinity; fi; npm ci -w contract -w frontend --include-workspace-root --no-audit --no-fund && npm run build -w contract && exec npm run dev -w frontend -- --host 0.0.0.0 --port 5173 --strictPort"]
 
 FROM base AS build
 COPY --from=workspace --exclude=frontend --exclude=.squad --exclude=**/node_modules --exclude=**/dist --exclude=**/.env --exclude=**/.env.* . ./

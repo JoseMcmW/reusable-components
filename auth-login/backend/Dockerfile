@@ -19,7 +19,7 @@ RUN mkdir -p node_modules backend/node_modules contract/node_modules contract/di
   && chown -R node:node /app
 USER node
 EXPOSE 3000
-CMD ["sh", "-c", "if [ ! -f backend/package.json ]; then echo 'Waiting: backend/package.json does not exist yet'; exec sleep infinity; fi; npm ci --no-audit --no-fund && npm run build -w contract && exec npm run dev -w backend"]
+CMD ["sh", "-c", "if [ ! -f backend/package.json ]; then echo 'Waiting: backend/package.json does not exist yet'; exec sleep infinity; fi; npm ci -w contract -w backend --include-workspace-root --no-audit --no-fund && npm run build -w contract && exec npm run dev -w backend"]
 
 # Full dependencies and compiled output. Also usable to run migrations.
 FROM base AS build
