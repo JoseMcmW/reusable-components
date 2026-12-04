@@ -1,0 +1,341 @@
+# Contrato (versión 1) — `auth-login` v0.1.0
+
+Estado: **propuesto, pendiente de aprobación del usuario**. Solo el Arquitecto modifica este documento.
+Catálogo revisado: `Componentes reusables\CATALOGO.md` todavía no existe; no hay componentes para reutilizar.
+
+## Stack
+
+Versiones consultadas en el registro de npm, Docker Hub y nodejs.org el 2026-12-04. Se fijan con `~` (parches) y lockfile; se anotan en el README.
+
+| Pieza | Versión | Verificado | Nota |
+|---|---|---|---|
+| Node.js | 26.14.0 (LTS "Lithium") | Sí | `.nvmrc` + `engines: ">=26.14 <27"`. Prisma 7 y zod-openapi exigen Node >= 22 |
+| npm (workspaces) | el que trae Node 26 | No | Un solo lockfile en `auth-login/` |
+| TypeScript | 6.0.x (`strict`) | Sí | **No 7.x**: `@nestjs/swagger` 12 declara `typescript ^5.5 \|\| ^6` |
+| NestJS (`common`, `core`, `platform-express`, `testing`) | 12.6.x | Sí | Paquetes ESM puros (`"type": "module"`). El backend también es ESM (NodeNext, imports con `.js`) |
+| `@nestjs/cli` / `@nestjs/schematics` | 12.0.x | Sí | |
+| `@nestjs/config` | 12.1.x | Sí | Config validada con Zod al arrancar |
+| `@nestjs/swagger` | 12.1.x | Sí | Solo en desarrollo, en `/api/docs` |
+| `@nestjs/throttler` | 6.8.x | Sí | Peer `@nestjs/core ^12` |
+| Zod | 4.6.x | Sí | Única fuente del contrato (paquete `contract/`) |
+| zod-openapi | 6.0.x | Sí | Conversor Zod → OpenAPI para Swagger |
+| Prisma (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) | **7.10.x** | Sí | El tag `latest` de `prisma` apunta a `8.0.0-rc.40` (release candidate): **no usar 8** |
+| PostgreSQL | 18.7 (imagen `postgres:18.7-bookworm`) | Sí | Existe 19.0, recién salida; se elige 18 por estabilidad |
+| argon2 (paquete `argon2`) | 0.45.x | Sí | argon2id |
+| openid-client | 6.9.x | Sí | OIDC Google: discovery, PKCE, `state`, `nonce`, validación del ID token |
+| nodemailer | 10.6.x | Sí | SMTP |
+| Mailpit (local) | `axllent/mailpit:v1.34.1` | Sí | SMTP 1025, UI/API 8025 |
+| React | 19.3.x | Sí | |
+| Vite / `@vitejs/plugin-react` | 8.4.x / 6.3.x | Sí | Proxy `/api` → backend en desarrollo |
+| Tailwind CSS / `@tailwindcss/vite` | 4.3.x | Sí | |
+| shadcn/ui (CLI `shadcn`) | 4.24.x | Versión sí; compatibilidad con Vite 8 + Tailwind 4.3 **no verificada** | |
+| React Router | 8.5.x | Versión sí; API de v8 **no verificada** (se asume `createBrowserRouter` + `<Outlet />`) | |
+| TanStack Query | 5.108.x | Sí | Estado del servidor (`me`) |
+| React Hook Form / `@hookform/resolvers` | 7.92.x / 7.0.x | Versión sí; soporte de Zod 4 en resolvers 7 **no verificado** | |
+| axios | 1.22.x | Sí | Cliente HTTP con interceptor CSRF |
+| Zustand | 5.1.x | — | **No se usa**: no hay estado de cliente que lo justifique |
+| Tests backend | Vitest 5.1.x + Supertest 7.3.x | Sí | Nest 12 genera proyectos con Vitest (docs oficiales). Se aparta del estándar (Jest): ver decisiones |
+| Tests frontend | Vitest 5.1.x + Testing Library + MSW 3.0.x | Versiones sí | |
+| E2E | `@playwright/test` 1.65.x | Sí | |
+| Lint | ESLint (flat config) + `dependency-cruiser` (backend) + reglas de imports (frontend) | **No verificado** | Versiones a fijar en T1 |
+
+### Integración Zod + Swagger (verificado en documentación oficial)
+- **Validación:** Nest 12 trae `StandardSchemaValidationPipe` (en `@nestjs/common`) y la opción `schema` en `@Body()`, `@Query()` y `@Param()`. Se registra global: `app.useGlobalPipes(new StandardSchemaValidationPipe({ exceptionFactory }))`. Solo valida parámetros que declaran `schema`. Fuente: docs.nestjs.com/techniques/validation.
+- **Swagger:** `@nestjs/swagger` 12 agrega la opción de documento `standardSchemaConverter`; para Zod el ejemplo oficial usa `createSchema` de `zod-openapi` filtrando por `schema['~standard'].vendor === 'zod'`. Aplica a bodies, queries y params. Fuente: release notes de `@nestjs/swagger` 12.0.0.
+- **No usar `nestjs-zod`**: su versión 5.6.0 declara peers `@nestjs/common ^10 || ^11` y `@nestjs/swagger` hasta `^11`; es incompatible con Nest 12.
+- **No verificado:** cómo documentar **respuestas** con esquemas Zod. Propuesta: `@ApiResponse({ schema })` con el resultado de `createSchema(...)` mediante un helper `zodResponse(schema)` en `backend/src/common/openapi/`. Se valida en la prueba mínima de T2.
+- **No verificado:** consumir el paquete `contract` (ESM compilado) desde Nest ESM y desde Vite sin fricción. Se valida en la prueba mínima de T2.
+
+### Nivel de arquitectura
+**Estándar** (`http`, `application`, `data`) para todos los módulos: reglas acotadas y bien definidas en el PRD. Integraciones externas (correo, Google) detrás de interfaces. Límites verificados con `dependency-cruiser` en CI.
+
+## Modelo de datos
+
+Prisma, PostgreSQL. Tablas en `snake_case` (`@@map`), campos en camelCase en el código. IDs UUID v7 generados en la app (o `uuid()` de Prisma si v7 no está disponible).
+
+```prisma
+enum Role { user admin }
+enum AuthTokenType { email_verification password_reset }
+
+model User {
+  id              String    @id @db.Uuid
+  email           String    @unique            // normalizado: trim + minúsculas, máx. 254
+  passwordHash    String?                       // null = cuenta solo Google (o contraseña anulada)
+  emailVerifiedAt DateTime?
+  role            Role      @default(user)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  sessions        Session[]
+  tokens          AuthToken[]
+  oauthAccounts   OAuthAccount[]
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @db.Uuid
+  tokenHash  String   @unique                  // SHA-256 (hex) del token de la cookie; el token nunca se guarda
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime                           // vencimiento absoluto
+  @@index([userId])
+  @@map("sessions")
+}
+
+model AuthToken {                               // tokens de un solo uso
+  id        String        @id @db.Uuid
+  userId    String        @db.Uuid
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      AuthTokenType
+  tokenHash String        @unique               // SHA-256 (hex)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+  @@index([userId, type])
+  @@map("auth_tokens")
+}
+
+model OAuthAccount {
+  id                String   @id @db.Uuid
+  userId            String   @db.Uuid
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String                      // "google"
+  providerAccountId String                      // claim `sub`
+  createdAt         DateTime @default(now())
+  @@unique([provider, providerAccountId])
+  @@unique([userId, provider])
+  @@map("oauth_accounts")
+}
+```
+
+Limpieza de sesiones y tokens vencidos: se borran al leerlos vencidos; un job periódico queda fuera del MVP (limitación documentada).
+
+## Auth y permisos
+
+### Contraseñas
+- Política: 12 a 128 caracteres (el máximo evita abuso del hash), sin reglas de composición. Esquema `passwordSchema` en `contract`.
+- Hash argon2id con parámetros OWASP: `memoryCost 19456` (KiB), `timeCost 2`, `parallelism 1`.
+- Si el usuario no existe o no tiene contraseña, el login igual calcula un hash ficticio para igualar tiempos.
+
+### Sesión (cookie)
+- Token opaco de 32 bytes aleatorios (`crypto.randomBytes`, base64url). En la base solo se guarda su SHA-256.
+- Cookie de sesión:
+  | Atributo | Valor |
+  |---|---|
+  | Nombre | `__Host-sid` si `COOKIE_SECURE=true`; `sid` si no (desarrollo en http) |
+  | `HttpOnly` | sí |
+  | `Secure` | `COOKIE_SECURE` (obligatorio `true` en producción; la config falla al arrancar si `NODE_ENV=production` y es `false`) |
+  | `SameSite` | `Lax` (necesario para volver del redirect de Google) |
+  | `Path` | `/` (sin `Domain`) |
+  | `Max-Age` | `SESSION_TTL_DAYS` (30 por defecto): persiste al cerrar el navegador |
+- Validez: `expiresAt > now` **y** `now - lastSeenAt < SESSION_IDLE_DAYS` (7 por defecto). `lastSeenAt` se actualiza como máximo una vez por hora.
+- Login siempre crea una sesión nueva (evita fijación de sesión). Logout borra la fila y limpia la cookie.
+- Recuperar contraseña y vincular Google sobre una cuenta no verificada borran **todas** las sesiones del usuario.
+- `SessionGuard` global: todo endpoint requiere sesión salvo los marcados con `@Public()`. Deja `req.user = { id, email, role }`.
+
+### CSRF
+Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`), incluidos login y registro:
+1. **Origen:** si viene `Origin`, debe ser igual al origen de `APP_URL`; si no viene y viene `Sec-Fetch-Site`, debe ser `same-origin` o `none`. Si no, `403 CSRF_INVALID`.
+2. **Token sincronizado con firma (double-submit firmado):** `GET /api/auth/csrf` genera `r` aleatorio y setea la cookie `__Host-csrf` / `csrf` (`HttpOnly`, `SameSite=Lax`, `Path=/`, sesión de navegador) con `r.firma`, donde `firma = HMAC-SHA256(COOKIE_SECRET, r + "|" + (tokenHash de la sesión o "anon"))`. Devuelve `{ csrfToken: "r.firma" }`. El cliente lo envía en `X-CSRF-Token`. El servidor exige header == cookie y firma válida para la sesión actual.
+- Login y logout limpian la cookie `csrf` (el token queda ligado a la sesión anterior). El frontend vuelve a pedir el token; ante `403 CSRF_INVALID` lo renueva y reintenta **una** vez.
+- Exentos: métodos seguros (`GET`, `HEAD`, `OPTIONS`); los `GET` nunca cambian estado (el callback de Google se protege con `state`).
+
+### Límite de intentos
+`@nestjs/throttler`, almacenamiento en memoria (una sola instancia; limitación documentada). IP real con `TRUST_PROXY`. Respuesta `429 RATE_LIMITED` con `Retry-After`.
+
+| Endpoint | Límites |
+|---|---|
+| `POST /auth/login` | 5 / 1 min por IP+email · 20 / 15 min por IP |
+| `POST /auth/register` | 5 / 1 h por IP |
+| `POST /auth/email/resend` | 3 / 1 h por IP+email · 10 / 1 h por IP |
+| `POST /auth/password/forgot` | 3 / 1 h por IP+email · 10 / 1 h por IP |
+| `POST /auth/password/reset`, `POST /auth/email/verify` | 10 / 15 min por IP |
+| `GET /auth/google`, `/auth/google/callback` | 20 / 15 min por IP |
+
+### Tokens de un solo uso (verificación y recuperación)
+- 32 bytes aleatorios base64url; se guarda el SHA-256. Vencen: verificación `EMAIL_VERIFICATION_TTL_HOURS` (24), recuperación `PASSWORD_RESET_TTL_MINUTES` (30).
+- Emitir uno nuevo marca como usados los pendientes del mismo tipo y usuario.
+- Consumo atómico: `updateMany where { tokenHash, type, usedAt: null, expiresAt > now } set usedAt = now`; si no afecta 1 fila → `400 INVALID_OR_EXPIRED_TOKEN` (mismo error para inexistente, usado o vencido).
+- Los enlaces apuntan al **frontend** (`APP_URL/verify-email?token=…`, `APP_URL/reset-password?token=…`), que hace `POST` a la API. Así los escáneres de correo que abren enlaces no consumen el token.
+- Verificar email no inicia sesión. Restablecer contraseña marca el email como verificado (prueba control del correo), borra todas las sesiones y anula los demás tokens de recuperación.
+
+### Respuestas que no revelan existencia de cuentas
+- `register`, `email/resend` y `password/forgot` responden siempre `202` con el mismo cuerpo, y el trabajo pesado (hash, envío) se hace igual en todos los casos.
+- Registro con email existente: no cambia la cuenta. Si está verificada, se envía un aviso "ya tenés cuenta, iniciá sesión o recuperá la contraseña"; si no, se reenvía la verificación.
+- `login` con contraseña correcta pero email sin verificar → `403 EMAIL_NOT_VERIFIED` (solo revela algo a quien ya conoce la contraseña).
+
+### OAuth Google (OIDC, código + PKCE)
+- `openid-client` 6 con discovery de `https://accounts.google.com`. Scopes `openid email profile`.
+- `GET /api/auth/google?returnTo=/ruta`: genera `state`, `nonce` y `code_verifier` (PKCE S256). Los guarda en la cookie `__Host-oauth` / `oauth` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age=600`) con valor `base64url(json).HMAC(COOKIE_SECRET)`. Redirige a Google.
+- `returnTo` solo se acepta si empieza con `/` y no con `//` ni `/\` (evita open redirect); si no, `/`.
+- `GET /api/auth/google/callback`: verifica firma y vencimiento de la cookie, `state`, intercambia el código con el `code_verifier`, valida el ID token (firma, `iss`, `aud`, `exp`, `nonce`). Borra la cookie `oauth` siempre.
+- **Reglas de vinculación (anti-secuestro):**
+  1. Existe `OAuthAccount(google, sub)` → inicia sesión con ese usuario (aunque el email de Google haya cambiado; el email local no se modifica).
+  2. Si no, y `email_verified !== true` → rechaza (`google_email_not_verified`). Nunca se crea ni vincula con un email no verificado por Google.
+  3. Si no, busca `User` por email normalizado:
+     - **No existe** → crea `User` (`emailVerifiedAt = now`, `passwordHash = null`, rol `user`) + `OAuthAccount`.
+     - **Existe y está verificado** → crea `OAuthAccount` y vincula (ambos lados probaron control del correo).
+     - **Existe y NO está verificado** → posible pre-registro de un atacante: vincula, marca verificado, **anula `passwordHash`**, borra todas las sesiones y tokens pendientes. El dueño real puede definir contraseña con "recuperar contraseña".
+     - **Ya tiene otra cuenta Google vinculada** (otro `sub`) → rechaza (`google_account_conflict`).
+  4. Crea sesión (misma cookie que el login) y redirige a `APP_URL + returnTo`.
+- Errores del callback: redirige a `APP_URL/login?error=<code>` con `code` en `google_failed`, `google_email_not_verified`, `google_account_conflict`, `google_disabled`. Nunca muestra detalles técnicos.
+- Si faltan `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, Google queda deshabilitado: `GET /auth/config` informa `googleEnabled: false` y el frontend oculta el botón.
+
+### Roles
+- `user` (por defecto) y `admin`. `@Roles('admin')` + `RolesGuard` (después de `SessionGuard`) → `403 FORBIDDEN`.
+- Primer admin: `npm run seed:admin -w backend` con `ADMIN_EMAIL` y `ADMIN_PASSWORD`; crea el usuario verificado como admin, o promueve uno existente (sin cambiarle la contraseña). Idempotente.
+- Frontend: `RequireRole` en la ruta padre `/admin`; la autorización real es la del backend.
+
+## Endpoints (entrada, salida, errores)
+
+Prefijo global `/api`. JSON. Esquemas en `contract/src/` (nombres entre paréntesis). Todos los `POST` exigen CSRF.
+
+### Formato de error
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Human readable", "details": [{ "path": "email", "message": "Invalid email address" }] } }
+```
+`details` solo en `VALIDATION_ERROR`. Códigos (`errorCodeSchema`): `VALIDATION_ERROR` 400, `INVALID_OR_EXPIRED_TOKEN` 400, `UNAUTHENTICATED` 401, `INVALID_CREDENTIALS` 401, `EMAIL_NOT_VERIFIED` 403, `CSRF_INVALID` 403, `FORBIDDEN` 403, `NOT_FOUND` 404, `RATE_LIMITED` 429, `INTERNAL_ERROR` 500. Un filtro global traduce toda excepción a este formato; los 500 no exponen detalles y se loguean.
+
+### Tipos comunes
+- `PublicUser` (`publicUserSchema`): `{ id: string, email: string, role: "user" | "admin", emailVerified: boolean, hasPassword: boolean }`
+- `AcceptedResponse` (`acceptedResponseSchema`): `{ status: "accepted" }`
+
+| Método y ruta | Auth | Entrada | Salida OK | Errores |
+|---|---|---|---|---|
+| `GET /health` | pública | — | `200 { status: "ok" }` | — |
+| `GET /auth/config` | pública | — | `200 { googleEnabled: boolean }` | — |
+| `GET /auth/csrf` | pública | — | `200 { csrfToken: string }` + cookie `csrf` | — |
+| `POST /auth/register` | pública | `{ email, password }` (`registerSchema`) | `202 AcceptedResponse` | 400, 403 CSRF, 429 |
+| `POST /auth/email/verify` | pública | `{ token }` (`tokenSchema`) | `204` | 400 `INVALID_OR_EXPIRED_TOKEN`, 403 CSRF, 429 |
+| `POST /auth/email/resend` | pública | `{ email }` (`emailOnlySchema`) | `202 AcceptedResponse` | 400, 403 CSRF, 429 |
+| `POST /auth/login` | pública | `{ email, password }` (`loginSchema`, sin política de largo mínimo) | `200 { user: PublicUser }` + cookie `sid` | 400, 401 `INVALID_CREDENTIALS`, 403 `EMAIL_NOT_VERIFIED` / CSRF, 429 |
+| `POST /auth/logout` | pública (idempotente) | — | `204`, limpia `sid` y `csrf` | 403 CSRF |
+| `GET /auth/me` | sesión | — | `200 { user: PublicUser }` | 401 `UNAUTHENTICATED` |
+| `POST /auth/password/forgot` | pública | `{ email }` | `202 AcceptedResponse` | 400, 403 CSRF, 429 |
+| `POST /auth/password/reset` | pública | `{ token, password }` (`resetPasswordSchema`) | `204` | 400 `VALIDATION_ERROR` / `INVALID_OR_EXPIRED_TOKEN`, 403 CSRF, 429 |
+| `GET /auth/google` | pública | query `returnTo?` | `302` a Google + cookie `oauth` | `302 /login?error=google_disabled` |
+| `GET /auth/google/callback` | pública | query `code`, `state` (o `error`) | `302 APP_URL+returnTo` + cookie `sid` | `302 /login?error=…` (ver Google) |
+| `GET /admin/ping` | sesión + `admin` | — | `200 { ok: true }` | 401, 403 `FORBIDDEN` |
+
+Swagger: `/api/docs` solo con `NODE_ENV=development`.
+
+## Variables de entorno
+
+`.env.example` en `auth-login/` (una sola para el ejemplo con Compose). Backend valida al arrancar con Zod (`backend/src/config/env.schema.ts`) y falla con mensaje claro.
+
+| Variable | Ejemplo / defecto | Requerida | Uso |
+|---|---|---|---|
+| `NODE_ENV` | `development` | sí | `production` exige `COOKIE_SECURE=true` |
+| `PORT` | `3000` | no | Puerto del backend |
+| `DATABASE_URL` | `postgresql://auth:auth@localhost:5432/auth_login` | sí | Prisma |
+| `APP_URL` | `http://localhost:5173` | sí | Origen público del frontend: enlaces de correo, chequeo de `Origin`, redirects |
+| `COOKIE_SECRET` | 32+ caracteres aleatorios | sí | HMAC de cookies `csrf` y `oauth` |
+| `COOKIE_SECURE` | `false` | sí | `true` en producción (activa prefijo `__Host-`) |
+| `TRUST_PROXY` | `false` | no | `true` o número de saltos detrás de un proxy |
+| `SESSION_TTL_DAYS` | `30` | no | Vencimiento absoluto |
+| `SESSION_IDLE_DAYS` | `7` | no | Vencimiento por inactividad |
+| `EMAIL_VERIFICATION_TTL_HOURS` | `24` | no | |
+| `PASSWORD_RESET_TTL_MINUTES` | `30` | no | |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | `localhost` / `1025` / `false` | sí | Mailpit en local |
+| `SMTP_USER` / `SMTP_PASS` | vacío | no | Proveedor real |
+| `MAIL_FROM` | `"App <no-reply@example.com>"` | sí | |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | vacío | no | Sin ellas Google se deshabilita |
+| `GOOGLE_REDIRECT_URI` | `http://localhost:5173/api/auth/google/callback` | si hay Google | Debe coincidir con la consola de Google |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | — | solo seed | No las usa el servidor |
+| `API_PROXY_TARGET` (frontend, Vite) | `http://localhost:3000` | no | En Compose: `http://api:3000` |
+
+El frontend llama siempre a rutas relativas `/api/...` (mismo origen): en desarrollo vía proxy de Vite, en producción vía el proxy o hosting de la app. Sin CORS. Si una app necesita API en otro origen, debe habilitar CORS con credenciales y revisar `SameSite` (limitación documentada).
+
+## Carpetas y dueños
+
+```
+Componentes reusables/                 (repo privado componentes-reusables)
+├── .gitignore, .gitattributes         devops
+├── CATALOGO.md                        devops (T6)
+├── .github/workflows/auth-login.yml   devops — corre solo si cambia auth-login/**
+└── auth-login/
+    ├── .squad/                        arquitecto / orquestador
+    ├── package.json, package-lock.json, .nvmrc, .env.example   devops (workspaces: contract, backend, frontend, e2e)
+    ├── compose.yaml                   devops
+    ├── README.md, CHANGELOG.md        devops (T6); cada rol aporta su sección
+    ├── contract/                      backend (cambios de esquemas requieren aprobación del arquitecto)
+    │   └── src/ auth.ts, user.ts, errors.ts, common.ts, index.ts
+    ├── backend/                       backend (Dockerfile: devops)
+    │   ├── prisma/ schema.prisma, migrations/, seed-admin.ts
+    │   ├── src/
+    │   │   ├── main.ts, app.module.ts
+    │   │   ├── config/                env.schema.ts, config.module.ts
+    │   │   ├── common/                errors/ (filtro, códigos), csrf/, guards/ (session, roles), decorators/ (public, roles, current-user), openapi/, prisma/
+    │   │   ├── modules/
+    │   │   │   ├── auth/              (módulo de ejemplo, ver abajo)
+    │   │   │   ├── mail/              application/mail.port.ts, data/smtp-mail.adapter.ts, templates/
+    │   │   │   ├── admin/             http/admin.controller.ts
+    │   │   │   └── health/
+    │   └── test/                      e2e de API con Supertest (*.e2e-spec.ts)
+    ├── frontend/                      frontend (Dockerfile: devops)
+    │   └── src/
+    │       ├── app/                   providers, router.tsx, routes.ts (paths), layouts/ (PublicLayout, ProtectedLayout, RequireRole)
+    │       ├── features/auth/         api/, hooks/, components/, pages/, schemas (re-export de contract), index.ts
+    │       ├── features/home/         página protegida (email + salir), página /admin
+    │       └── shared/                ui/ (shadcn), lib/http.ts (axios + CSRF), hooks/
+    └── e2e/                           QA (Playwright; lee correos por la API de Mailpit)
+```
+
+## Módulo de ejemplo: `auth` (nivel estándar)
+
+```
+backend/src/modules/auth/
+├── auth.module.ts
+├── http/
+│   ├── auth.controller.ts            register, email/*, login, logout, me, password/*, csrf, config
+│   ├── google.controller.ts          google, google/callback
+│   └── session-cookie.ts             set/clear de cookies (atributos centralizados)
+├── application/
+│   ├── registration.service.ts       H1, H2
+│   ├── login.service.ts              H3
+│   ├── password-reset.service.ts     H5
+│   ├── google-login.service.ts       H4: reglas de vinculación
+│   ├── session.service.ts            crear, validar, revocar
+│   ├── one-time-token.service.ts     emitir y consumir
+│   ├── password-hasher.ts            interfaz + implementación argon2id
+│   └── google-oidc.port.ts           interfaz (implementación con openid-client en data/)
+├── data/
+│   ├── user.repository.ts, session.repository.ts, auth-token.repository.ts, oauth-account.repository.ts
+│   └── google-oidc.client.ts
+└── *.spec.ts junto a cada servicio
+```
+
+Patrón de controller (Zod nativo de Nest 12):
+```ts
+import { Body, Controller, HttpCode, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { loginSchema, type LoginInput, type PublicUser } from '@auth-login/contract';
+import { Public } from '../../../common/decorators/public.js';
+import { LoginService } from '../application/login.service.js';
+import { setSessionCookie } from './session-cookie.js';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly login: LoginService) {}
+
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  async signIn(@Body({ schema: loginSchema }) input: LoginInput, @Res({ passthrough: true }) res: Response): Promise<{ user: PublicUser }> {
+    const { user, sessionToken } = await this.login.execute(input);
+    setSessionCookie(res, sessionToken);
+    return { user };
+  }
+}
+```
+Reglas: controllers sin lógica de negocio; Prisma solo en `data/`; Google y SMTP detrás de interfaces (`GoogleOidcPort`, `MailPort`) para testear con dobles.
+
+## Cómo se integra en una app nueva
+1. Copiar `auth-login/contract`, `backend` y `frontend` (o sus partes) al proyecto; anotar origen y versión en `decisiones.md` del proyecto.
+2. Backend: importar `AuthModule`, `MailModule` y los guards globales (`SessionGuard`, `CsrfGuard`, throttler) en el `AppModule`; agregar los modelos Prisma al schema de la app y generar una migración.
+3. Frontend: montar las rutas de `features/auth` en el router, envolver la app con `QueryClientProvider`, usar `ProtectedLayout`/`RequireRole` en las rutas privadas y `shared/lib/http.ts` como cliente.
+4. Configurar variables (`.env.example`), SMTP real y credenciales de Google con el redirect `https://<app>/api/auth/google/callback`.
+5. Personalizar: textos y plantillas de correo (`mail/templates`), tokens de tema de Tailwind, TTLs por variables, ruta post-login.
+6. En producción: `COOKIE_SECURE=true`, HTTPS, frontend y API bajo el mismo origen, `TRUST_PROXY` según el hosting, una instancia (o cambiar el storage del throttler).
+7. Revisar dependencias desactualizadas y vulnerabilidades antes de adoptarlo.

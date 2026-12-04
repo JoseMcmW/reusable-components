@@ -1,0 +1,26 @@
+# Decisiones
+| Fecha | Decisión | Motivo | Aprobó |
+|---|---|---|---|
+| 2026-12-04 | Repo privado `componentes-reusables` en la cuenta JoseMcmW | Cuenta principal con proyectos | Jose |
+| 2026-12-04 | Stack React + NestJS + PostgreSQL + Prisma | Predeterminado de dev-squad | Jose |
+| 2026-12-04 | Alcance: registro, verificación, recuperación, roles, login con Google | Pedido del usuario | Jose |
+| 2026-12-04 | Node 26.14 LTS, TypeScript 6.0.x (no 7), NestJS 12.6, Prisma 7.10 (no 8 RC), PostgreSQL 18.7, Zod 4.6, React 19.3, Vite 8.4, Tailwind 4.3 | Versiones vigentes verificadas en npm/Docker Hub; `@nestjs/swagger` 12 no admite TS 7; Prisma 8 es release candidate | Jose |
+| 2026-12-04 | Validación con `StandardSchemaValidationPipe` nativo de Nest 12 y Swagger con `standardSchemaConverter` + `zod-openapi`; no usar `nestjs-zod` | Soporte oficial; `nestjs-zod` 5.6 no es compatible con Nest 12. Respuestas en Swagger sin verificar: prueba mínima en T2 | Jose |
+| 2026-12-04 | Esquemas Zod en el workspace `auth-login/contract` (npm workspaces) | Única fuente del contrato para backend y frontend | Jose |
+| 2026-12-04 | Backend ESM y tests con Vitest + Supertest (en vez de Jest) | Nest 12 es ESM y genera proyectos con Vitest; Jest con ESM agrega fricción | Jose |
+| 2026-12-04 | Arquitectura backend nivel Estándar en todos los módulos | Reglas acotadas; Google y SMTP detrás de interfaces | Jose |
+| 2026-12-04 | Sesión propia en tabla `sessions` (token opaco, solo hash en base), cookie `HttpOnly`, `SameSite=Lax`, `__Host-` en producción, TTL 30 días + inactividad 7 días; sin `express-session` | Control total de revocación y atributos con poco código | Jose |
+| 2026-12-04 | CSRF: chequeo de `Origin`/`Sec-Fetch-Site` + token double-submit firmado con HMAC y ligado a la sesión | Recomendación OWASP sin estado extra en servidor; cubre login CSRF | Jose |
+| 2026-12-04 | Frontend y API en el mismo origen (`/api` vía proxy de Vite / proxy de la app); sin CORS | Cookies de primera parte y CSRF más simple | Jose |
+| 2026-12-04 | Rate limit con `@nestjs/throttler` en memoria | Suficiente para una instancia; limitación documentada | Jose |
+| 2026-12-04 | Enlaces de correo apuntan al frontend, que hace `POST` con el token | Evita que escáneres de correo consuman tokens de un solo uso | Jose |
+| 2026-12-04 | Google: `openid-client` 6, PKCE S256 + `state` + `nonce` en cookie firmada de 10 min | Flujo resuelto en backend sin tabla extra | Jose |
+| 2026-12-04 | Vinculación Google: por `sub`; exige `email_verified`; si la cuenta local no está verificada se vincula anulando contraseña, sesiones y tokens; conflicto de `sub` se rechaza | Evita secuestro por pre-registro | Jose |
+| 2026-12-04 | Docker Compose para el ejemplo ejecutable (db, Mailpit, api, web) | Lo pide el PRD (H7), excepción a la regla de componentes sin Docker | Jose |
+| 2026-12-04 | Sin Zustand en el frontend | No hay estado de cliente que lo justifique; la sesión va en TanStack Query | Jose |
+
+| 2026-12-04 | Pantalla base: propuesta B (dividida, oscura, acento ámbar) | Elección del usuario | Jose |
+| 2026-12-04 | Cuenta sin verificar + Google: vincular y anular contraseña y sesiones | Anti-secuestro | Jose |
+| 2026-12-04 | Credenciales de Google: el usuario las carga más adelante | Hasta entonces Google se prueba con dobles | Jose |
+
+## Aprendizajes
