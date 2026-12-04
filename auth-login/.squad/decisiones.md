@@ -26,4 +26,6 @@
 | 2026-12-04 | Nombres de repos, carpetas, archivos de código y ramas en inglés | Preferencia del usuario | Jose |
 | 2026-12-04 | Un solo repo privado `JoseMcmW/reusable-components` con una carpeta por componente y `CATALOG.md` (reemplaza el repo por componente). Nombres en inglés | Pedido del usuario | Jose |
 
+| 2026-12-04 | Carpeta local `Desarrollo webeusable-components` (reemplaza `Componentes reusables`) | Pedido del usuario | Jose |
+
 ## Aprendizajes
