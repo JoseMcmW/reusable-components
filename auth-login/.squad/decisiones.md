@@ -24,5 +24,6 @@
 | 2026-12-04 | Credenciales de Google: el usuario las carga más adelante | Hasta entonces Google se prueba con dobles | Jose |
 | 2026-12-04 | Un repo privado por componente: `JoseMcmW/auth-login`, solo el login (reemplaza `componentes-reusables`). `CATALOGO.md` queda local en `Componentes reusables` | Pedido del usuario | Jose |
 | 2026-12-04 | Nombres de repos, carpetas, archivos de código y ramas en inglés | Preferencia del usuario | Jose |
+| 2026-12-04 | Un solo repo privado `JoseMcmW/reusable-components` con una carpeta por componente y `CATALOG.md` (reemplaza el repo por componente). Nombres en inglés | Pedido del usuario | Jose |
 
 ## Aprendizajes

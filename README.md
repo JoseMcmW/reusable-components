@@ -1,5 +1,3 @@
-# auth-login
+# reusable-components
 
-Reusable login component (React + NestJS): email/password, Google sign-in, cookie-based sessions and basic roles.
-
-Estado: en desarrollo. La planificación está en `.squad/`.
+Private repository of ready-to-copy components for new apps. Each component lives in its own folder. See `CATALOG.md`.

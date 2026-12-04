@@ -1,7 +1,7 @@
 # Contrato (versión 1) — `auth-login` v0.1.0
 
 Estado: **propuesto, pendiente de aprobación del usuario**. Solo el Arquitecto modifica este documento.
-Catálogo revisado: `Componentes reusables\CATALOGO.md` todavía no existe; no hay componentes para reutilizar.
+Catálogo revisado: `CATALOG.md` no tiene componentes publicados; no hay componentes para reutilizar.
 
 ## Stack
 
@@ -10,7 +10,7 @@ Versiones consultadas en el registro de npm, Docker Hub y nodejs.org el 2026-12-
 | Pieza | Versión | Verificado | Nota |
 |---|---|---|---|
 | Node.js | 26.14.0 (LTS "Lithium") | Sí | `.nvmrc` + `engines: ">=26.14 <27"`. Prisma 7 y zod-openapi exigen Node >= 22 |
-| npm (workspaces) | el que trae Node 26 | No | Un solo lockfile en la raíz del repo |
+| npm (workspaces) | el que trae Node 26 | No | Un solo lockfile en `auth-login/` |
 | TypeScript | 6.0.x (`strict`) | Sí | **No 7.x**: `@nestjs/swagger` 12 declara `typescript ^5.5 \|\| ^6` |
 | NestJS (`common`, `core`, `platform-express`, `testing`) | 12.6.x | Sí | Paquetes ESM puros (`"type": "module"`). El backend también es ESM (NodeNext, imports con `.js`) |
 | `@nestjs/cli` / `@nestjs/schematics` | 12.0.x | Sí | |
@@ -222,7 +222,7 @@ Swagger: `/api/docs` solo con `NODE_ENV=development`.
 
 ## Variables de entorno
 
-`.env.example` en la raíz del repo (una sola para el ejemplo con Compose). Backend valida al arrancar con Zod (`backend/src/config/env.schema.ts`) y falla con mensaje claro.
+`.env.example` en `auth-login/` (una sola para el ejemplo con Compose). Backend valida al arrancar con Zod (`backend/src/config/env.schema.ts`) y falla con mensaje claro.
 
 | Variable | Ejemplo / defecto | Requerida | Uso |
 |---|---|---|---|
@@ -250,34 +250,36 @@ El frontend llama siempre a rutas relativas `/api/...` (mismo origen): en desarr
 ## Carpetas y dueños
 
 ```
-auth-login/                            (repo privado JoseMcmW/auth-login, solo este componente)
+reusable-components/                   (repo privado JoseMcmW/reusable-components)
 ├── .gitignore, .gitattributes         devops
-├── .github/workflows/ci.yml           devops
-├── .squad/                        arquitecto / orquestador
-├── package.json, package-lock.json, .nvmrc, .env.example   devops (workspaces: contract, backend, frontend, e2e)
-├── compose.yaml                   devops
-├── README.md, CHANGELOG.md        devops (T6); cada rol aporta su sección
-├── contract/                      backend (cambios de esquemas requieren aprobación del arquitecto)
-│   └── src/ auth.ts, user.ts, errors.ts, common.ts, index.ts
-├── backend/                       backend (Dockerfile: devops)
-│   ├── prisma/ schema.prisma, migrations/, seed-admin.ts
-│   ├── src/
-│   │   ├── main.ts, app.module.ts
-│   │   ├── config/                env.schema.ts, config.module.ts
-│   │   ├── common/                errors/ (filtro, códigos), csrf/, guards/ (session, roles), decorators/ (public, roles, current-user), openapi/, prisma/
-│   │   ├── modules/
-│   │   │   ├── auth/              (módulo de ejemplo, ver abajo)
-│   │   │   ├── mail/              application/mail.port.ts, data/smtp-mail.adapter.ts, templates/
-│   │   │   ├── admin/             http/admin.controller.ts
-│   │   │   └── health/
-│   └── test/                      e2e de API con Supertest (*.e2e-spec.ts)
-├── frontend/                      frontend (Dockerfile: devops)
-│   └── src/
-│       ├── app/                   providers, router.tsx, routes.ts (paths), layouts/ (PublicLayout, ProtectedLayout, RequireRole)
-│       ├── features/auth/         api/, hooks/, components/, pages/, schemas (re-export de contract), index.ts
-│       ├── features/home/         página protegida (email + salir), página /admin
-│       └── shared/                ui/ (shadcn), lib/http.ts (axios + CSRF), hooks/
-└── e2e/                           QA (Playwright; lee correos por la API de Mailpit)
+├── CATALOG.md                         devops (T6)
+├── .github/workflows/auth-login.yml   devops — corre solo si cambia auth-login/**
+└── auth-login/
+    ├── .squad/                        arquitecto / orquestador
+    ├── package.json, package-lock.json, .nvmrc, .env.example   devops (workspaces: contract, backend, frontend, e2e)
+    ├── compose.yaml                   devops
+    ├── README.md, CHANGELOG.md        devops (T6); cada rol aporta su sección
+    ├── contract/                      backend (cambios de esquemas requieren aprobación del arquitecto)
+    │   └── src/ auth.ts, user.ts, errors.ts, common.ts, index.ts
+    ├── backend/                       backend (Dockerfile: devops)
+    │   ├── prisma/ schema.prisma, migrations/, seed-admin.ts
+    │   ├── src/
+    │   │   ├── main.ts, app.module.ts
+    │   │   ├── config/                env.schema.ts, config.module.ts
+    │   │   ├── common/                errors/ (filtro, códigos), csrf/, guards/ (session, roles), decorators/ (public, roles, current-user), openapi/, prisma/
+    │   │   ├── modules/
+    │   │   │   ├── auth/              (módulo de ejemplo, ver abajo)
+    │   │   │   ├── mail/              application/mail.port.ts, data/smtp-mail.adapter.ts, templates/
+    │   │   │   ├── admin/             http/admin.controller.ts
+    │   │   │   └── health/
+    │   └── test/                      e2e de API con Supertest (*.e2e-spec.ts)
+    ├── frontend/                      frontend (Dockerfile: devops)
+    │   └── src/
+    │       ├── app/                   providers, router.tsx, routes.ts (paths), layouts/ (PublicLayout, ProtectedLayout, RequireRole)
+    │       ├── features/auth/         api/, hooks/, components/, pages/, schemas (re-export de contract), index.ts
+    │       ├── features/home/         página protegida (email + salir), página /admin
+    │       └── shared/                ui/ (shadcn), lib/http.ts (axios + CSRF), hooks/
+    └── e2e/                           QA (Playwright; lee correos por la API de Mailpit)
 ```
 
 ## Módulo de ejemplo: `auth` (nivel estándar)
@@ -330,7 +332,7 @@ export class AuthController {
 Reglas: controllers sin lógica de negocio; Prisma solo en `data/`; Google y SMTP detrás de interfaces (`GoogleOidcPort`, `MailPort`) para testear con dobles.
 
 ## Cómo se integra en una app nueva
-1. Copiar `contract`, `backend` y `frontend` (o sus partes) al proyecto; anotar origen y versión en `decisiones.md` del proyecto.
+1. Copiar `auth-login/contract`, `backend` y `frontend` (o sus partes) al proyecto; anotar origen y versión en `decisiones.md` del proyecto.
 2. Backend: importar `AuthModule`, `MailModule` y los guards globales (`SessionGuard`, `CsrfGuard`, throttler) en el `AppModule`; agregar los modelos Prisma al schema de la app y generar una migración.
 3. Frontend: montar las rutas de `features/auth` en el router, envolver la app con `QueryClientProvider`, usar `ProtectedLayout`/`RequireRole` en las rutas privadas y `shared/lib/http.ts` como cliente.
 4. Configurar variables (`.env.example`), SMTP real y credenciales de Google con el redirect `https://<app>/api/auth/google/callback`.
