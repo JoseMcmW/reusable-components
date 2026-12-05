@@ -4,9 +4,11 @@ import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Public } from '../src/common/decorators/public.js';
 import type { Env } from '../src/config/env.schema.js';
 import { createApp } from './create-app.js';
 
+@Public()
 @Controller('probe')
 class FailingController {
   @Get('crash')
