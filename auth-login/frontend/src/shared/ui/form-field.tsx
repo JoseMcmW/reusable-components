@@ -1,0 +1,30 @@
+import { useId, type ComponentProps } from 'react';
+import { Input } from './input';
+import { Label } from './label';
+
+type Props = ComponentProps<typeof Input> & { label: string; error?: string; hint?: string };
+
+/** Labelled input with its hint and error linked for assistive technology. */
+export function FormField({ label, error, hint, ...props }: Props) {
+  const id = useId();
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(' ');
+
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} aria-invalid={error ? true : undefined} aria-describedby={describedBy || undefined} {...props} />
+      {hint && (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
