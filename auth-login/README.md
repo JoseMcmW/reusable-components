@@ -155,10 +155,12 @@ npm run build -w contract
 npm run dev:mock -w frontend
 ```
 
-Solo con Docker (queda en http://localhost:5174):
+Solo con Docker (queda en http://localhost:5174). Usa un proyecto Compose aparte para no reinstalar las dependencias del entorno de desarrollo:
 
 ```powershell
-docker compose run --rm --no-deps -p 127.0.0.1:5174:5174 web sh -c "npm ci -w contract -w frontend --include-workspace-root && npm run build -w contract && npm run dev:mock -w frontend -- --host 0.0.0.0 --port 5174"
+docker compose -p auth-login-mock run --rm --no-deps -p 127.0.0.1:5174:5174 web sh -c "npm ci -w contract -w frontend --include-workspace-root && npm run build -w contract && npm run dev:mock -w frontend -- --host 0.0.0.0 --port 5174"
+# Al terminar
+docker compose -p auth-login-mock down --volumes
 ```
 
 Entradas especiales del imitador (`frontend/src/mocks/handlers.ts`): la contraseña `wrong-password` falla en login y verificación; los emails que empiezan con `unverified`, `limited` o `admin` simulan cuenta sin verificar, límite de intentos o rol admin; el token `valid-token` es el único válido en los enlaces. El estado dura lo que dure la pestaña. Es una imitación: no reemplaza probar contra la API.
@@ -372,6 +374,6 @@ Dependencias (estado al 2026-12-05):
 ## Problemas conocidos
 
 - **`EACCES` en Linux** con un usuario cuyo uid no es 1000: los contenedores corren como uid 1000 y escriben en la carpeta montada. Usá un usuario con uid 1000 o dale permisos de escritura a la copia de trabajo (el CI usa `chmod -R a+rwX .`; no lo hagas en un equipo compartido).
-- **Un import guardado antes de crear el archivo** puede dejar la recarga del backend o de Vite con el error aunque el archivo ya exista. Volvé a guardar el archivo que importa o ejecutá `docker compose restart api web`.
+- **Un import guardado antes de crear el archivo** puede dejar la recarga con el error aunque el archivo ya exista (se observó durante el desarrollo; en la verificación final backend y Vite se recuperaron solos). Si pasa, volvé a guardar el archivo que importa o ejecutá `docker compose restart api web`.
 - **Windows**: la recarga usa polling; con proyectos grandes consume más CPU.
 - Los avisos de Prisma sobre la versión 8 durante `db:migrate` se ignoran a propósito.
