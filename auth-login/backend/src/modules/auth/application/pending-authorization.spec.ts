@@ -10,7 +10,7 @@ const withSecret = (secret: string) =>
   new PendingAuthorizations({ get: () => secret } as unknown as ConfigService<Env, true>);
 
 const encode = (value: string) => Buffer.from(value).toString('base64url');
-const signed = (payload: string) => `${payload}.${hmacBase64Url(SECRET, payload)}`;
+const signed = (payload: string) => `${payload}.${hmacBase64Url(SECRET, `oauth-pending-authorization:${payload}`)}`;
 
 describe('PendingAuthorizations', () => {
   const authorizations = withSecret(SECRET);
@@ -57,6 +57,12 @@ describe('PendingAuthorizations', () => {
     ]) {
       expect(authorizations.open(value)).toBeNull();
     }
+  });
+
+  it('rejects a signature made with the same secret for another purpose', () => {
+    const [payload = ''] = authorizations.seal(authorizations.create('/')).split('.');
+
+    expect(authorizations.open(`${payload}.${hmacBase64Url(SECRET, payload)}`)).toBeNull();
   });
 
   it('rejects a signed value without the expected fields', () => {

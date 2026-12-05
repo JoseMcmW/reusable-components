@@ -117,6 +117,7 @@ describe('GoogleOidcClient', () => {
       subject: 'sub-1',
       email: 'user@example.com',
       emailVerified: true,
+      hostedDomain: undefined,
     });
     expect(Object.fromEntries(google.tokenRequests[0]!)).toMatchObject({
       grant_type: 'authorization_code',
@@ -126,6 +127,15 @@ describe('GoogleOidcClient', () => {
       client_id: 'client-id',
       client_secret: 'client-secret',
     });
+  });
+
+  it.each([
+    ['example.com', 'example.com'],
+    [true, undefined],
+  ])('reads the hosted domain of hd=%j', async (hd, hostedDomain) => {
+    google.claims = { ...validClaims(), hd };
+
+    await expect(exchange()).resolves.toMatchObject({ hostedDomain });
   });
 
   it.each([false, 'true', undefined])('treats email_verified=%j as not verified', async (value) => {

@@ -25,6 +25,7 @@ const identity = (email: string, overrides: Partial<GoogleIdentity> = {}): Googl
   subject: randomUUID(),
   email,
   emailVerified: true,
+  hostedDomain: undefined,
   ...overrides,
 });
 
@@ -70,6 +71,8 @@ describe('sign-in with Google (H4)', () => {
   const userByEmail = (email: string) =>
     ctx.prisma.user.findUnique({ where: { email }, include: { sessions: true, oauthAccounts: true, tokens: true } });
 
+  const domainOf = (email: string) => email.slice(email.indexOf('@') + 1);
+
   const linkGoogle = (userId: string, subject: string) =>
     ctx.prisma.oAuthAccount.create({ data: { userId, provider: 'google', providerAccountId: subject } });
 
@@ -99,7 +102,8 @@ describe('sign-in with Google (H4)', () => {
 
     const value = pair.slice('oauth='.length);
     const [payload = '', signature] = value.split('.');
-    expect(signature).toBe(createHmac('sha256', process.env.COOKIE_SECRET!).update(payload).digest('base64url'));
+    const signed = `oauth-pending-authorization:${payload}`;
+    expect(signature).toBe(createHmac('sha256', process.env.COOKIE_SECRET!).update(signed).digest('base64url'));
     const pending = decodePending(value);
     expect(pending.returnTo).toBe('/admin');
     expect(target.searchParams.get('state')).toBe(pending.state);
@@ -180,7 +184,7 @@ describe('sign-in with Google (H4)', () => {
     const other = await ctx.signedIn(user.email);
     await ctx.client().post('/api/auth/password/forgot', { email: user.email });
     await ctx.idle();
-    const who = identity(user.email);
+    const who = identity(user.email, { hostedDomain: domainOf(user.email) });
     const client = ctx.client();
 
     await signIn(client, who);
@@ -193,6 +197,54 @@ describe('sign-in with Google (H4)', () => {
     expect(stored!.tokens).toMatchObject([{ usedAt: null }]);
     expect((await other.get('/api/auth/me')).status).toBe(200);
     expect((await client.get('/api/auth/me')).body.user).toMatchObject({ id: user.id, hasPassword: true });
+  });
+
+  it('rule: a verified Gmail account is linked, without a hosted domain', async () => {
+    const email = `${randomUUID()}@gmail.com`;
+    const user = await ctx.prisma.user.create({ data: { email, role: 'user', emailVerifiedAt: new Date() } });
+    const who = identity(email.toUpperCase());
+    const client = ctx.client();
+
+    try {
+      expect((await signIn(client, who)).headers.location).toBe(`${app}/`);
+
+      expect((await userByEmail(email))!.oauthAccounts).toMatchObject([{ providerAccountId: who.subject }]);
+      expect((await client.get('/api/auth/me')).body.user).toMatchObject({ id: user.id });
+    } finally {
+      // Outside the test domain, which is what the suite cleans up
+      await ctx.prisma.user.delete({ where: { id: user.id } });
+    }
+  });
+
+  it('rule: a verified account is linked when the hosted domain is that of the email, in any case', async () => {
+    const user = await ctx.createUser();
+    const who = identity(user.email, { hostedDomain: domainOf(user.email).toUpperCase() });
+    const client = ctx.client();
+
+    expect((await signIn(client, who)).headers.location).toBe(`${app}/`);
+
+    expect((await userByEmail(user.email))!.oauthAccounts).toMatchObject([{ providerAccountId: who.subject }]);
+    expect((await client.get('/api/auth/me')).body.user).toMatchObject({ id: user.id });
+  });
+
+  it.each([
+    ['without a hosted domain', undefined],
+    ['with the hosted domain of another one', 'other.example.com'],
+  ])('rule: a verified account is not linked %s: it requires the password', async (_name, hostedDomain) => {
+    const user = await ctx.createUser();
+    const client = await ctx.signedIn(user.email);
+    const previous = client.cookies.get('sid');
+    const before = await userByEmail(user.email);
+    const who = identity(user.email, { hostedDomain });
+
+    expectRejected(await signIn(client, who), 'google_link_requires_password');
+
+    expect(await userByEmail(user.email)).toEqual(before);
+    expect(await ctx.prisma.oAuthAccount.count({ where: { providerAccountId: who.subject } })).toBe(0);
+    // The password and the session the browser already had keep working
+    expect(client.cookies.get('sid')).toBe(previous);
+    expect((await client.get('/api/auth/me')).status).toBe(200);
+    expect((await ctx.client().post('/api/auth/login', { email: user.email, password: PASSWORD })).status).toBe(200);
   });
 
   it('rule: an unverified account is linked, losing its password, sessions and pending tokens', async () => {

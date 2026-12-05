@@ -4,6 +4,13 @@ import { ThrottlerGuard, type ThrottlerLimitDetail } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { AppError } from '../errors/app-error.js';
 
+/** Its own class, so that an endpoint can answer it in another way with an exception filter. */
+export class RateLimitExceededError extends AppError {
+  constructor() {
+    super('RATE_LIMITED');
+  }
+}
+
 @Injectable()
 export class RateLimitGuard extends ThrottlerGuard {
   protected override async throwThrottlingException(
@@ -12,7 +19,7 @@ export class RateLimitGuard extends ThrottlerGuard {
   ): Promise<void> {
     const response = context.switchToHttp().getResponse<Response>();
     response.setHeader('Retry-After', Math.max(1, detail.timeToBlockExpire));
-    throw new AppError('RATE_LIMITED');
+    throw new RateLimitExceededError();
   }
 }
 

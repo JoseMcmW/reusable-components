@@ -1,7 +1,7 @@
 import { emailSchema } from '@auth-login/contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { sha256Base64Url } from '../../../common/crypto/tokens.js';
+import { safeEquals, sha256Base64Url } from '../../../common/crypto/tokens.js';
 import type { Env } from '../../../config/env.schema.js';
 import { OAuthAccountRepository } from '../data/oauth-account.repository.js';
 import { SessionRepository } from '../data/session.repository.js';
@@ -21,7 +21,18 @@ export type GoogleErrorCode =
   | 'google_failed'
   | 'google_email_not_verified'
   | 'google_account_conflict'
-  | 'google_disabled';
+  | 'google_disabled'
+  | 'google_link_requires_password'
+  | 'google_rate_limited';
+
+/**
+ * Whether Google runs the mail of the address: a Gmail one, or one of the Workspace domain of the
+ * account. For any other address, `email_verified` only tells that it was proved once to Google.
+ */
+function isAuthoritativeFor(email: string, hostedDomain: string | undefined): boolean {
+  const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase();
+  return domain === 'gmail.com' || domain === hostedDomain?.toLowerCase();
+}
 
 class GoogleRejection extends Error {
   constructor(readonly code: GoogleErrorCode) {
@@ -88,7 +99,7 @@ export class GoogleLoginService {
     try {
       const pending = this.pendingAuthorizations.open(pendingCookie);
       // The state ties the callback to the browser that started it; `error`: the user did not consent
-      if (!pending || query.get('state') !== pending.state || query.has('error') || !query.get('code')) {
+      if (!pending || !safeEquals(query.get('state') ?? '', pending.state) || query.has('error') || !query.get('code')) {
         return this.failure('google_failed');
       }
       const { codeVerifier, state, nonce, returnTo } = pending;
@@ -101,8 +112,13 @@ export class GoogleLoginService {
     }
   }
 
+  /** Outcome of a navigation refused by the rate limit, before any of the above runs. */
+  rateLimited(): GoogleRedirect {
+    return this.failure('google_rate_limited');
+  }
+
   /** Applies the linking rules of the contract and opens the session. */
-  private async signIn({ subject, email, emailVerified }: GoogleIdentity): Promise<string> {
+  private async signIn({ subject, email, emailVerified, hostedDomain }: GoogleIdentity): Promise<string> {
     // A linked account is recognized by its subject, whatever its email is now
     const linked = await this.accounts.findByProviderAccount(PROVIDER, subject);
     if (linked) {
@@ -127,12 +143,12 @@ export class GoogleLoginService {
       }
       const existing = await this.users.findByEmail(address, tx);
       if (!existing) throw new Error('The account disappeared while linking it');
-      await this.link(existing.id, subject, tx);
+      await this.link(existing.id, subject, isAuthoritativeFor(address, hostedDomain), tx);
       return this.sessions.open(existing.id, tx);
     });
   }
 
-  private async link(userId: string, subject: string, tx: Transaction): Promise<void> {
+  private async link(userId: string, subject: string, authoritative: boolean, tx: Transaction): Promise<void> {
     await this.users.lock(userId, tx);
     const current = await this.accounts.findByUser(userId, PROVIDER, tx);
     if (current) {
@@ -142,6 +158,8 @@ export class GoogleLoginService {
     // Read under the lock: it may have been verified meanwhile
     const user = await this.users.findById(userId, tx);
     if (!user?.emailVerifiedAt) await this.takeOver(userId, tx);
+    // The owner proved the email here: only whoever runs that mail may add another way in
+    else if (!authoritative) throw new GoogleRejection('google_link_requires_password');
     await this.accounts.create({ userId, provider: PROVIDER, providerAccountId: subject }, tx);
   }
 

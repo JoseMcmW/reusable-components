@@ -6,6 +6,9 @@ import type { Env } from '../../../config/env.schema.js';
 
 export const PENDING_AUTHORIZATION_TTL_MS = 10 * 60 * 1000;
 
+/** Signed along with the payload, so that nothing else signed with the same secret passes for it. */
+const PURPOSE = 'oauth-pending-authorization';
+
 const schema = z.object({
   state: z.string().min(1),
   nonce: z.string().min(1),
@@ -41,17 +44,21 @@ export class PendingAuthorizations {
 
   seal(pending: PendingAuthorization): string {
     const payload = Buffer.from(JSON.stringify(pending)).toString('base64url');
-    return `${payload}.${hmacBase64Url(this.secret, payload)}`;
+    return `${payload}.${this.sign(payload)}`;
   }
 
   /** null if the value is missing, altered or expired. */
   open(value: string | undefined): PendingAuthorization | null {
     const [payload, signature, ...rest] = value?.split('.') ?? [];
     if (!payload || !signature || rest.length > 0) return null;
-    if (!safeEquals(signature, hmacBase64Url(this.secret, payload))) return null;
+    if (!safeEquals(signature, this.sign(payload))) return null;
 
     // Signed by us, so it is the JSON of `seal`; the schema guards against an older shape
     const parsed = schema.safeParse(JSON.parse(Buffer.from(payload, 'base64url').toString()));
     return parsed.success && parsed.data.expiresAt > Date.now() ? parsed.data : null;
+  }
+
+  private sign(payload: string): string {
+    return hmacBase64Url(this.secret, `${PURPOSE}:${payload}`);
   }
 }

@@ -19,6 +19,8 @@ export interface GoogleIdentity {
   subject: string;
   email: string | undefined;
   emailVerified: boolean;
+  /** `hd` claim: the Google Workspace domain of the account, if it belongs to one. */
+  hostedDomain: string | undefined;
 }
 
 /** Google as an OpenID Connect provider; implemented in `data/`, replaced by a double in tests. */

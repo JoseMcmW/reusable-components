@@ -49,6 +49,7 @@ export class GoogleOidcClient extends GoogleOidcPort {
       subject: claims.sub,
       email: typeof claims.email === 'string' ? claims.email : undefined,
       emailVerified: claims.email_verified === true,
+      hostedDomain: typeof claims.hd === 'string' ? claims.hd : undefined,
     };
   }
 
