@@ -2,10 +2,13 @@
 - Proyecto: componente reusable `auth-login`
 - Fase actual: terminado. Versión 0.1.0 publicada (tag `auth-login-v0.1.0`, 609495d); T1 a T6 mergeadas (PR #1 a #6)
 - Mejoras: Jose informó el 2026-12-05 que las aplicó a la skill
-- Pendiente de Jose: crear en Linear los estados `In QA` y `Ready to Merge` (verificado: faltan); crear las GitHub Apps según `github-apps.md` (variables `SQUAD_*` sin definir en esta sesión; aprobaciones sin probar); revisar y borrar `qa-e2e-JOS-8`, `qa-e2e-JOS-9` y los restos de Docker `auth-login-jos6*` y `qa6core-net`
+- Aprobaciones de PR: por comentario; Jose decidió no crear las GitHub Apps por ahora
+- PR de documentación: Jose informó que actualizó la skill para abaratarlos (sin verificar)
+- Limpieza: el 2026-12-05, con aprobación de Jose, se borraron `qa-e2e-JOS-8`, `qa-e2e-JOS-9` y los volúmenes, imágenes y red de Docker `auth-login-jos6*` y `qa6core-net`
+- Skill: el 2026-12-05, con aprobación de Jose, se agregó a `flujo-pr.md` la vía "PR de registros" (sin subagentes, `DOCS: CHECKED <sha>`); primer uso con JOS-12
 - Catálogo: `ubicaciones.md` de la skill ya apunta a `CATALOG.md` (verificado el 2026-12-05)
 - Pendiente sin probar: Google con credenciales reales (las carga Jose en `.env`), SMTP real, HTTPS en producción
 - Posible 0.1.1: la guarda de `E2E_PROJECT` no expande variables del `.env`; la etapa `build` de los Dockerfiles copia `e2e/`; `mail.ts` asume el orden de Mailpit
-- Documentos de cierre: se suben con JOS-11 por PR desde una rama `docs/`
-- Equipo y proyecto de Linear: JOS, proyecto P-JOS-1 "auth-login". Sin estados In QA / Ready to Merge: usar In Review + etiqueta `qa` o `ready-to-merge`
+- Documentos: JOS-11 (PR #7) mergeado; JOS-12 actualiza este archivo desde una rama `docs/`
+- Equipo y proyecto de Linear: JOS, proyecto P-JOS-1 "auth-login". Estados `In QA` y `Ready to Merge` creados por Jose (verificado el 2026-12-05): usarlos en lugar de las etiquetas
 - Vía de GitHub: `gh` (cuenta JoseMcmW)

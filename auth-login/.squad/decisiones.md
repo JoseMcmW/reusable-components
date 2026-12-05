@@ -32,5 +32,6 @@
 | 2026-12-04 | Aclarar el borde de campos y botón secundario hasta 3:1 (WCAG 1.4.11) | El token aprobado no cumplía contraste | Jose |
 | 2026-12-04 | Contrato v3: Google vincula automáticamente a una cuenta verificada solo si es autoritativo para el email (`@gmail.com` o `hd` del mismo dominio) | Quien ya no controla la dirección no debe entrar a la cuenta | Jose |
 | 2026-12-04 | Contrato v3: el rate limit de los endpoints de Google redirige al login con `google_rate_limited` | Evita mostrar JSON crudo en el navegador | Jose |
+| 2026-12-05 | Reviewer y QA aprueban por comentario; no se crean GitHub Apps por ahora | Los comentarios alcanzan | Jose |
 
 ## Aprendizajes
