@@ -1,0 +1,42 @@
+# E2E overrides of ../compose.yaml. Use it through run.mjs, with its own project name: it publishes no host
+# ports, so it does not collide with the development environment.
+services:
+  db:
+    ports: !reset []
+
+  mail:
+    ports: !reset []
+
+  api:
+    environment:
+      APP_URL: http://localhost:5173
+      COOKIE_SECURE: "false"
+      # ONLY for tests: each browser context sends its own X-Forwarded-For to get separate rate limits
+      TRUST_PROXY: "true"
+      # The "app" suite runs without Google, whatever the local .env says
+      GOOGLE_CLIENT_ID: ""
+      GOOGLE_CLIENT_SECRET: ""
+    ports: !reset []
+
+  web:
+    ports: !reset []
+
+  e2e:
+    profiles: [e2e]
+    build:
+      context: .
+      dockerfile: e2e/Dockerfile
+    # Shares the network of web: the browser opens http://localhost:5173, which is APP_URL
+    network_mode: service:web
+    shm_size: 1gb
+    init: true
+    environment:
+      BASE_URL: http://localhost:5173
+      MAIL_URL: http://mail:8025
+      CI: ${CI:-}
+    volumes:
+      - ./e2e/playwright-report:/work/e2e/playwright-report
+      - ./e2e/test-results:/work/e2e/test-results
+    depends_on:
+      web:
+        condition: service_healthy

@@ -1,0 +1,43 @@
+# Second phase of the E2E run: the API signs in with Google against the fake provider.
+# The credentials below are invented and only mean something to support/fake-oidc.mjs.
+services:
+  fake-google:
+    # The backend development image: it has node and openssl
+    build:
+      context: ./backend
+      target: dev
+      additional_contexts:
+        workspace: .
+    user: root
+    command: ["node", "/e2e/fake-oidc.mjs"]
+    volumes:
+      - ./e2e/support/fake-oidc.mjs:/e2e/fake-oidc.mjs:ro
+      - fake_google_certs:/certs
+    networks:
+      default:
+        aliases:
+          - accounts.google.com
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9090/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  api:
+    environment:
+      GOOGLE_CLIENT_ID: e2e-fake-client-id
+      GOOGLE_CLIENT_SECRET: e2e-fake-client-secret
+      GOOGLE_REDIRECT_URI: http://localhost:5173/api/auth/google/callback
+      NODE_EXTRA_CA_CERTS: /certs/ca.crt
+    volumes:
+      - fake_google_certs:/certs:ro
+    depends_on:
+      fake-google:
+        condition: service_healthy
+
+  e2e:
+    environment:
+      FAKE_GOOGLE_URL: http://fake-google:9090
+
+volumes:
+  fake_google_certs:

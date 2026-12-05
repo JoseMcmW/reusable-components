@@ -16,6 +16,9 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
+    // "virtual:msw" only exists in mock mode (it comes from the msw plugin). Elsewhere the dependency scan
+    // must skip it: otherwise it fails, skips pre-bundling and the page reloads on first use
+    optimizeDeps: mode === 'mock' ? { include: ['msw/browser'] } : { exclude: ['virtual:msw'] },
     server: {
       // Same origin as the API: first-party cookies and no CORS. The Origin header is kept.
       proxy: { '/api': { target: apiTarget } },

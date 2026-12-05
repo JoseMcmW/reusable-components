@@ -1,0 +1,13 @@
+# Only what e2e/Dockerfile copies
+**
+!package.json
+!package-lock.json
+!contract/package.json
+!backend/package.json
+!frontend/package.json
+!e2e
+e2e/node_modules
+e2e/playwright-report
+e2e/test-results
+**/.env
+**/.env.*

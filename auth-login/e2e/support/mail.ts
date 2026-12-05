@@ -1,0 +1,28 @@
+import { expect } from '@playwright/test';
+
+/** Mailpit API. */
+const MAIL = process.env.MAIL_URL ?? 'http://localhost:8025';
+
+export const subjects = {
+  verify: 'Verificá tu email',
+  reset: 'Restablecé tu contraseña',
+} as const;
+
+async function messagesTo(address: string): Promise<{ ID: string; Subject: string }[]> {
+  const response = await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}`);
+  const body = (await response.json()) as { messages?: { ID: string; Subject: string }[] };
+  return body.messages ?? [];
+}
+
+/** Path of the newest link sent with that subject, once at least `count` of those messages have arrived. */
+export async function emailLink(address: string, subject: string, count = 1): Promise<string> {
+  let found: { ID: string }[] = [];
+  await expect
+    .poll(async () => (found = (await messagesTo(address)).filter((m) => m.Subject === subject)).length, {
+      message: `${count} "${subject}" email(s) to ${address}`,
+    })
+    .toBeGreaterThanOrEqual(count);
+  const message = (await (await fetch(`${MAIL}/api/v1/message/${found[0]!.ID}`)).json()) as { Text: string };
+  const url = new URL(/https?:\/\/\S+token=[\w-]+/.exec(message.Text)![0]);
+  return url.pathname + url.search;
+}

@@ -1,0 +1,67 @@
+// Runs the E2E suite against a throwaway Compose environment. Only needs Docker and any recent Node on the
+// host. From auth-login/:  node e2e/run.mjs [--keep]
+//   E2E_PROJECT  Compose project name (default auth-login-e2e). Its containers and volumes are DELETED.
+//   --keep       leave the environment running after the tests, to investigate a failure
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const project = process.env.E2E_PROJECT || 'auth-login-e2e';
+const keep = process.argv.includes('--keep');
+const accounts = JSON.parse(readFileSync(new URL('./test-accounts.json', import.meta.url), 'utf8'));
+
+const base = ['compose', '-p', project, '-f', 'compose.yaml', '-f', 'e2e/compose.e2e.yaml'];
+const withGoogle = [...base, '-f', 'e2e/compose.google.yaml'];
+
+function docker(args, { allowFailure = false } = {}) {
+  console.log(`\n> docker ${args.map((a) => (a.includes('PASSWORD=') ? 'ADMIN_PASSWORD=***' : a)).join(' ')}`);
+  const { status, error } = spawnSync('docker', args, { cwd: root, stdio: 'inherit' });
+  if (error) throw error;
+  if (status !== 0 && !allowFailure) throw new Error(`docker exited with code ${status}`);
+  return status === 0;
+}
+
+const up = (compose, ...services) =>
+  docker([...compose, 'up', '-d', '--build', '--wait', '--wait-timeout', '600', ...services]);
+
+const suite = (compose, name) =>
+  docker(
+    [...compose, 'run', '--rm', '--build', '--no-deps', '-e', `SUITE=${name}`, 'e2e', 'npx', 'playwright', 'test', `--project=${name}`],
+    { allowFailure: true },
+  );
+
+function seedAdmins() {
+  for (const { email, password } of accounts.admins) {
+    docker([...base, 'exec', '-T', '-e', `ADMIN_EMAIL=${email}`, '-e', `ADMIN_PASSWORD=${password}`, 'api', 'npm', 'run', 'seed:admin', '-w', 'backend']);
+  }
+}
+
+// Created here so that they belong to the host user, not to Docker
+for (const folder of ['playwright-report', 'test-results']) {
+  const path = fileURLToPath(new URL(`./${folder}`, import.meta.url));
+  rmSync(path, { recursive: true, force: true });
+  mkdirSync(path);
+}
+
+let passed = false;
+try {
+  // Always from an empty database
+  docker([...withGoogle, '--profile', 'e2e', 'down', '--volumes', '--remove-orphans']);
+  up(base, 'db', 'mail', 'api', 'web');
+  docker([...base, 'exec', '-T', 'api', 'npm', 'run', 'db:migrate', '-w', 'backend']);
+  seedAdmins();
+  const app = suite(base, 'app');
+  // The API is recreated with the fake Google configured
+  up(withGoogle, 'api');
+  const google = suite(withGoogle, 'google');
+  passed = app && google;
+  console.log(`\nSuite app: ${app ? 'passed' : 'FAILED'}. Suite google: ${google ? 'passed' : 'FAILED'}.`);
+} catch (error) {
+  console.error(error.message);
+} finally {
+  if (!passed) docker([...withGoogle, 'logs', '--no-color', '--tail', '200', 'api', 'web'], { allowFailure: true });
+  if (keep) console.log(`\nEnvironment kept. Remove it with: docker compose -p ${project} down --volumes`);
+  else docker([...withGoogle, '--profile', 'e2e', 'down', '--volumes', '--remove-orphans'], { allowFailure: true });
+}
+process.exitCode = passed ? 0 : 1;
