@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type AuthApp, createAuthApp } from './support/auth-app.js';
-import type { Client } from './support/client.js';
+import { type Client, setCookies } from './support/client.js';
 
 const wrong = 'a wrong password';
 
@@ -80,6 +80,32 @@ describe('rate limits', () => {
 
     expect(await statuses(limit, () => client.post(url, body))).not.toContain(429);
     await expectLimited(client, url, body, window);
+  });
+
+  // Page navigations: over the limit they redirect to the login page instead of answering the JSON error
+  it.each([
+    ['google', false],
+    ['google/callback', true],
+  ])('%s: 20 per 15 minutes for an address, then a redirect to the login page', async (path, clearsCookie) => {
+    const client = ctx.client();
+    const url = `/api/auth/${path}`;
+    const limited = `${process.env.APP_URL}/login?error=google_rate_limited`;
+
+    expect(await statuses(20, () => client.get(url))).toEqual(Array(20).fill(302));
+    client.cookies.set('oauth', 'pending');
+    const response = await client.get(url);
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe(limited);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+    expect(Number(response.headers['retry-after'])).toBeLessThanOrEqual(900);
+    const cleared = expect.stringMatching(/^oauth=;.*Expires=Thu, 01 Jan 1970/);
+    expect(setCookies(response)).toEqual(clearsCookie ? [cleared] : []);
+    expect(client.cookies.has('oauth')).toBe(!clearsCookie);
+    // Per address
+    const other = await ctx.client().get(url);
+    expect(other.status).toBe(302);
+    expect(other.headers.location).not.toBe(limited);
   });
 
   it('does not count requests rejected by the CSRF check', async () => {

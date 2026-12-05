@@ -11,10 +11,10 @@ export const PASSWORD = 'correct horse battery';
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 /** The whole application against the real database, with the mail captured in memory. */
-export async function createAuthApp() {
+export async function createAuthApp(doubles: { google?: object } = {}) {
   process.env.TRUST_PROXY = '1';
   const mail = new FakeMail();
-  const app: NestExpressApplication = await createApp([], { mail });
+  const app: NestExpressApplication = await createApp([], { mail, ...doubles });
   const { PrismaService } = await import('../../src/common/prisma/prisma.service.js');
   const { BackgroundTasks } = await import('../../src/common/background/background-tasks.js');
   const prisma: PrismaService = app.get(PrismaService);

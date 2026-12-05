@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Request, Response } from 'express';
 import type { Env } from '../../config/env.schema.js';
 
-export type CookieName = 'sid' | 'csrf';
+export type CookieName = 'sid' | 'csrf' | 'oauth';
 
 /**
  * The only place that defines cookie names and attributes. With `COOKIE_SECURE=true` the names carry the

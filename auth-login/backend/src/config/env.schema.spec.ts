@@ -74,6 +74,25 @@ describe('parseEnv', () => {
     );
   });
 
+  it.each([
+    ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+    ['GOOGLE_CLIENT_SECRET', 'GOOGLE_CLIENT_ID'],
+  ])('rejects %s without %s', (present, missing) => {
+    for (const absent of [undefined, '']) {
+      expect(() => parseEnv({ ...valid, [present]: 'value', [missing]: absent })).toThrow(
+        `- ${missing}: is required when ${present} is set (set both or none)`,
+      );
+    }
+  });
+
+  it('accepts both Google credentials, or none even with a redirect URI', () => {
+    const redirect = { GOOGLE_REDIRECT_URI: 'http://localhost:5173/api/auth/google/callback' };
+    expect(parseEnv({ ...valid, ...redirect }).GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(parseEnv({ ...valid, ...redirect, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' })).toMatchObject({
+      GOOGLE_CLIENT_ID: 'id',
+    });
+  });
+
   it('treats empty optional variables as unset and requires the redirect URI with Google', () => {
     const empty = { SMTP_USER: '', SMTP_PASS: '', GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' };
     expect(parseEnv({ ...valid, ...empty }).SMTP_USER).toBeUndefined();

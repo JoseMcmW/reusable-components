@@ -1,16 +1,9 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.schema.js';
-import { randomToken, sha256Hex } from '../crypto/tokens.js';
+import { hmacBase64Url, randomToken, safeEquals, sha256Hex } from '../crypto/tokens.js';
 
 export const CSRF_HEADER = 'x-csrf-token';
-
-const equals = (a: string, b: string): boolean => {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
-};
 
 /** Signed double-submit token bound to the session cookie, plus the origin check. */
 @Injectable()
@@ -30,10 +23,10 @@ export class CsrfService {
   }
 
   isValidToken(header: string | undefined, cookie: string | undefined, sessionToken: string | undefined): boolean {
-    if (!header || !cookie || !equals(header, cookie)) return false;
+    if (!header || !cookie || !safeEquals(header, cookie)) return false;
     const [random, signature, ...rest] = header.split('.');
     if (!random || !signature || rest.length > 0) return false;
-    return equals(signature, this.sign(random, sessionToken));
+    return safeEquals(signature, this.sign(random, sessionToken));
   }
 
   /** `Origin` wins; `Sec-Fetch-Site` is the fallback. Clients that send neither rely on the token. */
@@ -45,6 +38,6 @@ export class CsrfService {
 
   private sign(random: string, sessionToken: string | undefined): string {
     const binding = sessionToken ? sha256Hex(sessionToken) : 'anon';
-    return createHmac('sha256', this.secret).update(`${random}|${binding}`).digest('base64url');
+    return hmacBase64Url(this.secret, `${random}|${binding}`);
   }
 }

@@ -19,6 +19,7 @@ export const RATE_LIMITS = {
   register: { ip: { limit: 5, ttl: minutes(60) } },
   emailRequest: { ipEmail: { limit: 3, ttl: minutes(60) }, ip: { limit: 10, ttl: minutes(60) } },
   tokenUse: { ip: { limit: 10, ttl: minutes(15) } },
+  google: { ip: { limit: 20, ttl: minutes(15) } },
 } satisfies Record<string, RateLimits>;
 
 /** Endpoints without this decorator are not limited. */
