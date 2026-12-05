@@ -1,7 +1,7 @@
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@auth-login/contract';
 
 // The schemas of the contract are the only validation rules; here they only get Spanish texts.
-export { emailOnlySchema, loginSchema, registerSchema, resetPasswordSchema } from '@auth-login/contract';
+export { emailOnlySchema, loginSchema, registerSchema, resetPasswordSchema, verifyEmailSchema } from '@auth-login/contract';
 
 export const passwordHint = `Mínimo ${PASSWORD_MIN_LENGTH} caracteres.`;
 

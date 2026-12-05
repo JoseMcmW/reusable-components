@@ -3,7 +3,7 @@ import type { ErrorCode, ErrorDetail, PublicUser } from '@auth-login/contract';
 
 /**
  * In-memory imitation of the API contract, shared by the tests and by `npm run dev:mock`.
- * Special inputs: password "wrong-password", emails starting with "unverified", "limited"
+ * Special inputs: password "wrong-password" (login and email verification), emails starting with "unverified", "limited"
  * or "admin", and the one-time token "valid-token" (any other token is rejected).
  */
 export interface MockState {
@@ -96,7 +96,12 @@ export function createHandlers(state: MockState, { delayMs = 0, onChange = () =>
     post('/auth/register', sendLink),
     post('/auth/email/resend', sendLink),
     post('/auth/password/forgot', sendLink),
-    post('/auth/email/verify', consumeToken),
+    post('/auth/email/verify', (body) => {
+      if (!body.password) return apiError('VALIDATION_ERROR', [{ path: 'password', message: 'Required' }]);
+      if (body.token !== 'valid-token') return consumeToken(body);
+      // A wrong password does not consume the token
+      return body.password === 'wrong-password' ? apiError('INVALID_CREDENTIALS') : consumeToken(body);
+    }),
     post('/auth/password/reset', (body) => {
       const response = consumeToken(body);
       if (response.ok) state.user = null;

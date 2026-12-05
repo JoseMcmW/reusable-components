@@ -7,7 +7,7 @@ import {
   type PublicUser,
   type RegisterInput,
   type ResetPasswordInput,
-  type TokenInput,
+  type VerifyEmailInput,
 } from '@auth-login/contract';
 import { isApiError } from '@/shared/lib/api-error';
 import { http, resetCsrfToken } from '@/shared/lib/http';
@@ -46,7 +46,7 @@ export async function register(input: RegisterInput): Promise<void> {
   await http.post('/auth/register', input);
 }
 
-export async function verifyEmail(input: TokenInput): Promise<void> {
+export async function verifyEmail(input: VerifyEmailInput): Promise<void> {
   await http.post('/auth/email/verify', input);
 }
 
