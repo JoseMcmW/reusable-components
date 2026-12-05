@@ -29,5 +29,8 @@
 | 2026-12-04 | Los Dockerfiles usan un contexto nombrado `workspace`; un hosting de un solo contexto necesita otro esquema (tenerlo en cuenta al integrar) | Limitación anotada en la revisión del PR #1 | Orquestador |
 | 2026-12-04 | En Linux con uid distinto de 1000 el entorno Compose puede fallar con `EACCES`; documentarlo en el README (T6) | Sugerencia de la revisión del PR #1 | Orquestador |
 | 2026-12-04 | Contrato v2: verificar email exige contraseña (token no se consume si falla); el seed de admin redefine la contraseña, verifica y borra sesiones y tokens | Cierra el pre-registro por un tercero | Jose |
+| 2026-12-04 | Aclarar el borde de campos y botón secundario hasta 3:1 (WCAG 1.4.11) | El token aprobado no cumplía contraste | Jose |
+| 2026-12-04 | Contrato v3: Google vincula automáticamente a una cuenta verificada solo si es autoritativo para el email (`@gmail.com` o `hd` del mismo dominio) | Quien ya no controla la dirección no debe entrar a la cuenta | Jose |
+| 2026-12-04 | Contrato v3: el rate limit de los endpoints de Google redirige al login con `google_rate_limited` | Evita mostrar JSON crudo en el navegador | Jose |
 
 ## Aprendizajes
