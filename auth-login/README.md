@@ -325,9 +325,9 @@ $items = @(
 )
 foreach ($item in $items) {
   $target = Join-Path $dst $item
-  if (Test-Path $target) { Write-Warning "Ya existe, fusionalo a mano: $item"; continue }
-  New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
-  Copy-Item -Recurse (Join-Path $src $item) $target
+  if (Test-Path -LiteralPath $target) { Write-Warning "Ya existe, fusionalo a mano: $item"; continue }
+  New-Item -ItemType Directory -Force -Path ([System.IO.Path]::GetDirectoryName($target)) | Out-Null
+  Copy-Item -Recurse -LiteralPath (Join-Path $src $item) -Destination $target
 }
 ```
 

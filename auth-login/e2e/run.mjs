@@ -16,7 +16,9 @@ const accounts = JSON.parse(readFileSync(new URL('./test-accounts.json', import.
 // This script deletes the volumes of the project, so it must never point at an environment with data
 function developmentProjects() {
   const envFile = new URL('../.env', import.meta.url);
-  const fromFile = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')).COMPOSE_PROJECT_NAME : undefined;
+  // Windows editors may add a BOM, and some Node versions keep an inline comment as part of the value
+  const env = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8').replace(/^\uFEFF/, '')) : {};
+  const fromFile = env.COMPOSE_PROJECT_NAME?.split('#')[0].replace(/["']/g, '').trim();
   return ['auth-login', fromFile, process.env.COMPOSE_PROJECT_NAME].filter(Boolean);
 }
 
