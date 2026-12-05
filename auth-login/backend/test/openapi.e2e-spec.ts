@@ -4,10 +4,13 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { Public } from '../src/common/decorators/public.js';
 import { zodResponse } from '../src/common/openapi/zod-openapi.js';
 import { createApp } from './create-app.js';
+import { Client } from './support/client.js';
 
 /** Test-only endpoint that exercises the Zod integration as the real controllers will. */
+@Public()
 @Controller('probe')
 class ProbeController {
   @Post()
@@ -31,19 +34,21 @@ describe('Zod contract integration', () => {
   });
 
   it('passes the parsed value of the contract schema to the handler', async () => {
-    const response = await request(app.getHttpServer())
-      .post('/api/probe')
-      .send({ email: '  User@Example.COM ', password: 'a'.repeat(12), role: 'admin' })
-      .expect(201);
+    const response = await new Client(app).post('/api/probe', {
+      email: '  User@Example.COM ',
+      password: 'a'.repeat(12),
+      role: 'admin',
+    });
+
+    expect(response.status).toBe(201);
 
     expect(response.body).toEqual({ received: { email: 'user@example.com', password: 'a'.repeat(12) } });
   });
 
   it('answers 400 VALIDATION_ERROR with one detail per field', async () => {
-    const response = await request(app.getHttpServer())
-      .post('/api/probe')
-      .send({ email: 'nope', password: 'short' })
-      .expect(400);
+    const response = await new Client(app).post('/api/probe', { email: 'nope', password: 'short' });
+
+    expect(response.status).toBe(400);
 
     expect(response.body).toEqual({
       error: {
@@ -61,8 +66,13 @@ describe('Zod contract integration', () => {
     ['a missing body', undefined],
     ['an array body', '[]'],
   ])('rejects %s', async (_name, body) => {
-    const call = request(app.getHttpServer()).post('/api/probe').set('Content-Type', 'application/json');
-    const response = await call.send(body).expect(400);
+    const client = new Client(app);
+    const token = await client.csrfToken();
+    const response = await request(app.getHttpServer())
+      .post('/api/probe')
+      .set({ 'Content-Type': 'application/json', 'X-CSRF-Token': token, Cookie: `csrf=${token}` })
+      .send(body)
+      .expect(400);
 
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
   });
@@ -87,5 +97,35 @@ describe('Zod contract integration', () => {
     expect(Object.keys(user.properties)).toEqual(['id', 'email', 'role', 'emailVerified', 'hasPassword']);
     expect(user.properties.role).toMatchObject({ type: 'string', enum: ['user', 'admin'] });
     expect(user.required).toEqual(['id', 'email', 'role', 'emailVerified', 'hasPassword']);
+  });
+
+  it('documents every endpoint of the contract with its statuses', async () => {
+    const { body } = await request(app.getHttpServer()).get('/api/docs-json').expect(200);
+    const documented = Object.fromEntries(
+      Object.entries(body.paths as Record<string, Record<string, { responses: object }>>)
+        .filter(([path]) => !path.startsWith('/api/probe'))
+        .flatMap(([path, operations]) =>
+          Object.entries(operations).map(([method, operation]) => [
+            `${method.toUpperCase()} ${path}`,
+            Object.keys(operation.responses).join(' '),
+          ]),
+        ),
+    );
+
+    expect(documented).toEqual({
+      'GET /api/health': '200',
+      'GET /api/auth/config': '200',
+      'GET /api/auth/csrf': '200',
+      'POST /api/auth/register': '202 400 403 429',
+      'POST /api/auth/email/verify': '204 400 403 429',
+      'POST /api/auth/email/resend': '202 400 403 429',
+      'POST /api/auth/login': '200 400 401 403 429',
+      'POST /api/auth/logout': '204 403',
+      'GET /api/auth/me': '200 401',
+      'POST /api/auth/password/forgot': '202 400 403 429',
+      'POST /api/auth/password/reset': '204 400 403 429',
+      'GET /api/admin/ping': '200 401 403',
+    });
+    expect(Object.values(body.components.securitySchemes)).toEqual([{ type: 'apiKey', in: 'cookie', name: 'sid' }]);
   });
 });

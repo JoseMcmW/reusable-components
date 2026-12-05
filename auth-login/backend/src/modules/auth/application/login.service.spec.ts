@@ -1,0 +1,70 @@
+import type { ConfigService } from '@nestjs/config';
+import { describe, expect, it, vi } from 'vitest';
+import type { Env } from '../../../config/env.schema.js';
+import type { UserRecord, UserRepository } from '../data/user.repository.js';
+import { LoginService } from './login.service.js';
+import type { PasswordHasher } from './password-hasher.js';
+import type { SessionService } from './session.service.js';
+
+const user: UserRecord = {
+  id: 'user-1',
+  email: 'user@example.com',
+  passwordHash: 'stored-hash',
+  emailVerifiedAt: new Date(),
+  role: 'user',
+};
+
+function setup(options: { found?: UserRecord | null; matches?: boolean; token?: string | null; env?: object } = {}) {
+  const { found = user, matches = true, token = 'session-token', env = {} } = options;
+  const verify = vi.fn().mockResolvedValue(matches);
+  const create = vi.fn().mockResolvedValue(token);
+  const service = new LoginService(
+    { findByEmail: vi.fn().mockResolvedValue(found) } as unknown as UserRepository,
+    { verify } as unknown as PasswordHasher,
+    { create } as unknown as SessionService,
+    { get: (name: string) => (env as Record<string, string>)[name] } as unknown as ConfigService<Env, true>,
+  );
+  const execute = () => service.execute({ email: user.email, password: 'password' });
+  return { service, execute, verify, create };
+}
+
+describe('LoginService', () => {
+  it('opens a session bound to the verified hash and returns the public user', async () => {
+    const { execute, create } = setup();
+
+    await expect(execute()).resolves.toEqual({
+      sessionToken: 'session-token',
+      user: { id: 'user-1', email: user.email, role: 'user', emailVerified: true, hasPassword: true },
+    });
+    expect(create).toHaveBeenCalledWith('user-1', 'stored-hash');
+  });
+
+  it('verifies a hash even for an unknown email', async () => {
+    const { execute, verify, create } = setup({ found: null, matches: false });
+
+    await expect(execute()).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    expect(verify).toHaveBeenCalledWith(null, 'password');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('does not reveal that an account is unverified to someone without the password', async () => {
+    const unverified = { ...user, emailVerifiedAt: null };
+
+    await expect(setup({ found: unverified, matches: false }).execute()).rejects.toMatchObject({
+      code: 'INVALID_CREDENTIALS',
+    });
+    await expect(setup({ found: unverified }).execute()).rejects.toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
+  });
+
+  it('fails when the password changed while it was being checked', async () => {
+    await expect(setup({ token: null }).execute()).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+  });
+
+  it.each([
+    [{}, false],
+    [{ GOOGLE_CLIENT_ID: 'id' }, false],
+    [{ GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }, true],
+  ])('reports Google availability for %o', (env, googleEnabled) => {
+    expect(setup({ env }).service.publicConfig()).toEqual({ googleEnabled });
+  });
+});

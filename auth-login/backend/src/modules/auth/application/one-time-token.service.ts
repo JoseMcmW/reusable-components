@@ -1,0 +1,70 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { randomToken, sha256Hex } from '../../../common/crypto/tokens.js';
+import { AppError } from '../../../common/errors/app-error.js';
+import type { Env } from '../../../config/env.schema.js';
+import { AuthTokenRepository, type TokenType } from '../data/auth-token.repository.js';
+import { type Transaction, TransactionRunner } from '../data/transaction.js';
+import { UserRepository } from '../data/user.repository.js';
+
+/** Single-use tokens for email verification and password recovery. */
+@Injectable()
+export class OneTimeTokenService {
+  private readonly lifetimeMs: Record<TokenType, number>;
+
+  constructor(
+    private readonly tokens: AuthTokenRepository,
+    private readonly users: UserRepository,
+    private readonly transactions: TransactionRunner,
+    config: ConfigService<Env, true>,
+  ) {
+    this.lifetimeMs = {
+      email_verification: config.get('EMAIL_VERIFICATION_TTL_HOURS', { infer: true }) * 60 * 60 * 1000,
+      password_reset: config.get('PASSWORD_RESET_TTL_MINUTES', { infer: true }) * 60 * 1000,
+    };
+  }
+
+  /** Issuing a token annuls the pending ones of the same type. */
+  issue(userId: string, type: TokenType): Promise<string> {
+    return this.transactions.run(async (tx) => {
+      await this.users.lock(userId, tx);
+      const token = randomToken();
+      const now = new Date();
+      await this.tokens.invalidatePending(userId, type, now, tx);
+      await this.tokens.create(
+        { userId, type, tokenHash: sha256Hex(token), expiresAt: new Date(now.getTime() + this.lifetimeMs[type]) },
+        tx,
+      );
+      return token;
+    });
+  }
+
+  /**
+   * Uses the token and applies its effect in one transaction. Unknown, used, expired and wrong type
+   * tokens all fail with the same error.
+   */
+  async consume(
+    token: string,
+    type: TokenType,
+    apply: (userId: string, tx: Transaction) => Promise<void>,
+  ): Promise<void> {
+    const tokenHash = sha256Hex(token);
+    const found = await this.tokens.findByHash(tokenHash);
+    if (!found || found.type !== type) throw new AppError('INVALID_OR_EXPIRED_TOKEN');
+    if (found.expiresAt.getTime() <= Date.now()) {
+      await this.tokens.delete(found.id);
+      throw new AppError('INVALID_OR_EXPIRED_TOKEN');
+    }
+    await this.transactions.run(async (tx) => {
+      await this.users.lock(found.userId, tx);
+      if (!(await this.tokens.consume(tokenHash, type, new Date(), tx))) {
+        throw new AppError('INVALID_OR_EXPIRED_TOKEN');
+      }
+      await apply(found.userId, tx);
+    });
+  }
+
+  async invalidateAll(userId: string, tx: Transaction): Promise<void> {
+    await this.tokens.invalidatePending(userId, undefined, new Date(), tx);
+  }
+}
