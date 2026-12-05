@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { mockUser } from '@/mocks/handlers';
 import { http } from '@/shared/lib/http';
 import { renderApp } from '@/test/render-app';
-import { api } from '@/test/server';
+import { api, recordRequests } from '@/test/server';
 
 const privateKey = ['private', 'data'];
 const seed = (client: QueryClient) => client.setQueryData(privateKey, 'data of the previous user');
@@ -57,6 +57,21 @@ describe('private data across sessions', () => {
     await act(() => client.refetchQueries({ queryKey: ['auth', 'me'] }));
 
     expect(client.getQueryData(privateKey)).toBeUndefined();
+  });
+
+  it('is requested again by a mounted page when the session now belongs to another user', async () => {
+    api.user = mockUser('admin@example.com', 'admin');
+    const requests = recordRequests();
+    const pings = () => requests.filter(({ call }) => call === 'GET /api/admin/ping');
+    const { client } = renderApp('/admin');
+    await screen.findByText('La API confirmó tu acceso de administrador.');
+    expect(pings()).toHaveLength(1);
+    api.user = { ...mockUser('other-admin@example.com', 'admin'), id: '0190a000-0000-7000-8000-000000000002' };
+
+    await act(() => client.refetchQueries({ queryKey: ['auth', 'me'] }));
+
+    await waitFor(() => expect(pings()).toHaveLength(2));
+    expect(await screen.findByText('La API confirmó tu acceso de administrador.')).toBeInTheDocument();
   });
 
   it('is removed by a password reset', async () => {

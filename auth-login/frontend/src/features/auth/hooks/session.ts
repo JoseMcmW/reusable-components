@@ -13,11 +13,12 @@ function removePrivateQueries(client: QueryClient): void {
 export function useMe() {
   return useQuery({
     queryKey: meQueryKey,
-    queryFn: async ({ client }) => {
+    queryFn: async ({ client, signal }) => {
       const user = await fetchMe();
       const previous = client.getQueryData<PublicUser | null>(meQueryKey);
       // The session ended, or now belongs to someone else (signed in from another tab)
-      if (!user || (previous && previous.id !== user.id)) removePrivateQueries(client);
+      // A cancelled check is stale: it must not remove what belongs to the current session
+      if (!signal.aborted && (!user || (previous && previous.id !== user.id))) removePrivateQueries(client);
       return user;
     },
     staleTime: 60_000,

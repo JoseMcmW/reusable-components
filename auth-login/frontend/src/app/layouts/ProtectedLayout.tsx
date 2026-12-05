@@ -9,7 +9,8 @@ export function ProtectedLayout() {
     <SessionGate>
       {(user) =>
         user ? (
-          <main className="mx-auto grid min-h-dvh w-full max-w-120 content-center gap-5 p-6">
+          // Remounts the page when the identity changes: nothing rendered for another user survives
+          <main key={user.id} className="mx-auto grid min-h-dvh w-full max-w-120 content-center gap-5 p-6">
             <Outlet />
           </main>
         ) : (
