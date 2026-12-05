@@ -1,6 +1,6 @@
 # Mejoras a evaluar en agentes y flujo (dev-squad)
 
-Registro abierto: el Orquestador suma puntos durante el proyecto y se revisan con Jose al terminar. Nada de esto está aplicado en la skill.
+Registro abierto: el Orquestador suma puntos durante el proyecto y se revisan con Jose al terminar. El 2026-12-05 Jose informó que aplicó las mejoras a la skill; no se verificó punto por punto.
 
 ## Observado hasta T2 (2026-12-04)
 
@@ -33,3 +33,9 @@ Registro abierto: el Orquestador suma puntos durante el proyecto y se revisan co
 - 18. La suite E2E que pide cada tarjeta quedó diferida a T6 y los scripts de QA viven fuera del repo: definir en fase 2 quién crea `e2e/` y cuándo.
 - 19. Los documentos `.squad/` viajaron dentro de la rama de una feature y obligaron a conciliar la copia local al mergear (relacionado con el punto 9).
 - 20. (Pedido de Jose) Reviewer y QA deberían aprobar el PR con la revisión formal de GitHub (Approve), además del comentario con el veredicto. Hoy no es posible: todos los agentes usan la cuenta autora y GitHub no deja aprobar un PR propio. Requiere identidades separadas para Reviewer y QA (GitHub Apps o cuentas con acceso al repo) y definir en `flujo-pr.md` cómo se usan; dos aprobaciones distintas necesitan dos identidades.
+
+## Sumados en T4 y T6
+- 21. La regla de vinculación con Google tenía un hueco (emails fuera de Gmail/Workspace) y el 429 mostraba JSON: se cambió el contrato después de implementar. Sumar ambos casos a la revisión de fase 1 (ampliación del punto 14).
+- 22. Cada cambio posterior a un veredicto repite Review y QA completos o casi: el PR #6 necesitó 3 rondas. Definir en `flujo-pr.md` una revalidación corta para cambios solo de documentación.
+- 23. El README de integración se declaró sin ensayar y QA encontró que no compilaba: la instrucción de reutilizar el componente debe ser un criterio de aceptación que se ensaya.
+- 24. Varios agentes dejaron comandos pasar a segundo plano o procesos de espera: pedir desde el prompt que esperen en primer plano.
