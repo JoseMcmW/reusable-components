@@ -1,0 +1,31 @@
+# Mejoras a evaluar en agentes y flujo (dev-squad)
+
+Registro abierto: el Orquestador suma puntos durante el proyecto y se revisan con Jose al terminar. Nada de esto está aplicado en la skill.
+
+## Observado hasta T2 (2026-12-04)
+
+| # | Área | Qué pasó | Propuesta |
+|---|---|---|---|
+| 1 | Fase 0 | La estructura del repo, el idioma de los nombres y la carpeta local no se confirmaron al inicio: el repo se reestructuró dos veces, la carpeta se renombró y hubo que frenar a DevOps tres veces | Preguntar estructura, nombres y rutas antes de crear nada |
+| 2 | Fase 0 | `gh` y el MCP de GitHub usaban cuentas distintas y el MCP no pudo crear el repo (403) | Comprobar cuenta y permisos de escritura de ambas vías al arrancar |
+| 3 | Skill | `ubicaciones.md` sigue apuntando a `Componentes reusables` y a `componentes-reusables` | Actualizar a `reusable-components` y `CATALOG.md` |
+| 4 | Arquitecto | Las carpetas permitidas quedaron cortas (`package-lock.json`, `package.json` raíz) | Revisar en fase 1 qué archivos compartidos toca cada tarjeta |
+| 5 | Tarjeta de base | T1 se revisó con workspaces vacíos: el CI podía dar verde en falso y la recarga rota apareció recién en QA (3 rondas) | La tarjeta de base incluye una app mínima real que ejercite CI y Docker |
+| 6 | Consumo | Reanudar agentes para arreglos chicos arrastra contexto grande (reportado: 160k a 240k tokens por agente) | Para correcciones puntuales, comparar contra un agente nuevo con instrucciones cortas; acotar la lectura de estándares |
+| 7 | Consumo | Cada entrega de un subagente genera además un aviso de tarea terminada, que dispara otro turno | Responder esos avisos con lo mínimo |
+| 8 | Docker | Las pruebas de T1 dejaron 105 volúmenes y 29 imágenes | Desde el prompt inicial, cada agente borra lo que él creó (aplicado desde QA de T2 en adelante) |
+| 9 | Flujo de PR | No está definido cómo subir cambios solo de `.squad/` una vez que hay CI: quedan sin commit | Definir una vía liviana para documentación del Orquestador |
+| 10 | Flujo de PR | El flujo dice que mergea el autor; mergeó el Orquestador para no reanudar un agente pesado | Permitir que mergee el Orquestador tras verificar veredictos, SHA y CI |
+| 11 | Linear | Faltan los estados In QA y Ready to Merge; la integración pasa a Done y deja la etiqueta | Crear los estados o dejar documentada la limpieza de etiquetas |
+| 12 | Orquestador | Editar documentos con scripts de consola rompió una ruta y una tabla en `decisiones.md` | Editar documentos con la herramienta de edición, no con scripts |
+| 13 | UX/UI | Los prototipos se presentaron sin revisión con capturas | Capturarlos antes de pedir la elección |
+
+## Qué funcionó
+- El Reviewer detectó dos casos de CI en verde falso y una regla de capas incompleta.
+- QA encontró un fallo real de recarga en Docker ejecutando, no leyendo.
+- Exigir veredicto sobre el SHA actual evitó mergear cambios sin revalidar.
+
+## Sumados en T3 y T5
+- 14. El diseño aprobado tenía un hueco de pre-registro; lo detectó Backend al implementar. Revisar amenazas de auth en fase 1.
+- 15. Los tokens de diseño aprobados no cumplen contraste en bordes (WCAG 1.4.11); validar contraste antes de aprobar.
+- 16. Lanzar dos agentes largos en paralelo agotó el límite de uso del plan.

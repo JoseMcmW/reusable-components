@@ -1,6 +1,7 @@
-# Contrato (versión 1) — `auth-login` v0.1.0
+# Contrato (versión 2) — `auth-login` v0.1.0
 
-Estado: **propuesto, pendiente de aprobación del usuario**. Solo el Arquitecto modifica este documento.
+Estado: aprobado. Solo el Arquitecto modifica este documento.
+Cambio v2 (2026-12-04, aprobado por Jose): verificar el email exige la contraseña (cierra el pre-registro por un tercero) y el seed de admin redefine la contraseña al promover.
 Catálogo revisado: `CATALOG.md` no tiene componentes publicados; no hay componentes para reutilizar.
 
 ## Stack
@@ -158,6 +159,7 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
 - Emitir uno nuevo marca como usados los pendientes del mismo tipo y usuario.
 - Consumo atómico: `updateMany where { tokenHash, type, usedAt: null, expiresAt > now } set usedAt = now`; si no afecta 1 fila → `400 INVALID_OR_EXPIRED_TOKEN` (mismo error para inexistente, usado o vencido).
 - Los enlaces apuntan al **frontend** (`APP_URL/verify-email?token=…`, `APP_URL/reset-password?token=…`), que hace `POST` a la API. Así los escáneres de correo que abren enlaces no consumen el token.
+- Verificar email exige token **y contraseña** de la cuenta. Orden: validar el token (si no sirve, 400), comprobar la contraseña (si no coincide o la cuenta no tiene, `401 INVALID_CREDENTIALS` y el token **no** se consume), y recién entonces consumirlo. Quien no conozca la contraseña (por ejemplo, porque un tercero registró su email) usa "recuperar contraseña", que define la propia y marca el email verificado.
 - Verificar email no inicia sesión. Restablecer contraseña marca el email como verificado (prueba control del correo), borra todas las sesiones y anula los demás tokens de recuperación.
 
 ### Respuestas que no revelan existencia de cuentas
@@ -184,7 +186,7 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
 
 ### Roles
 - `user` (por defecto) y `admin`. `@Roles('admin')` + `RolesGuard` (después de `SessionGuard`) → `403 FORBIDDEN`.
-- Primer admin: `npm run seed:admin -w backend` con `ADMIN_EMAIL` y `ADMIN_PASSWORD`; crea el usuario verificado como admin, o promueve uno existente (sin cambiarle la contraseña). Idempotente.
+- Primer admin: `npm run seed:admin -w backend` con `ADMIN_EMAIL` y `ADMIN_PASSWORD`; crea el usuario verificado como admin. Si existe y no es admin o no está verificado, lo promueve **redefiniendo la contraseña** con `ADMIN_PASSWORD`, lo marca verificado y borra sus sesiones y tokens. Si ya es admin verificado no cambia nada (e informa que `ADMIN_PASSWORD` se ignora). Idempotente.
 - Frontend: `RequireRole` en la ruta padre `/admin`; la autorización real es la del backend.
 
 ## Endpoints (entrada, salida, errores)
@@ -207,7 +209,7 @@ Prefijo global `/api`. JSON. Esquemas en `contract/src/` (nombres entre parénte
 | `GET /auth/config` | pública | — | `200 { googleEnabled: boolean }` | — |
 | `GET /auth/csrf` | pública | — | `200 { csrfToken: string }` + cookie `csrf` | — |
 | `POST /auth/register` | pública | `{ email, password }` (`registerSchema`) | `202 AcceptedResponse` | 400, 403 CSRF, 429 |
-| `POST /auth/email/verify` | pública | `{ token }` (`tokenSchema`) | `204` | 400 `INVALID_OR_EXPIRED_TOKEN`, 403 CSRF, 429 |
+| `POST /auth/email/verify` | pública | `{ token, password }` (`verifyEmailSchema`, sin política de largo mínimo) | `204` | 400 `VALIDATION_ERROR` / `INVALID_OR_EXPIRED_TOKEN`, 401 `INVALID_CREDENTIALS`, 403 CSRF, 429 |
 | `POST /auth/email/resend` | pública | `{ email }` (`emailOnlySchema`) | `202 AcceptedResponse` | 400, 403 CSRF, 429 |
 | `POST /auth/login` | pública | `{ email, password }` (`loginSchema`, sin política de largo mínimo) | `200 { user: PublicUser }` + cookie `sid` | 400, 401 `INVALID_CREDENTIALS`, 403 `EMAIL_NOT_VERIFIED` / CSRF, 429 |
 | `POST /auth/logout` | pública (idempotente) | — | `204`, limpia `sid` y `csrf` | 403 CSRF |
