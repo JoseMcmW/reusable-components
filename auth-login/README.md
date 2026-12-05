@@ -167,16 +167,17 @@ Entradas especiales del imitador (`frontend/src/mocks/handlers.ts`): la contrase
 
 ### Tests end to end
 
-Necesitan Docker y cualquier Node reciente en el host (el script no instala nada):
+Necesitan Docker y cualquier Node reciente en el host (el script no instala nada). Una corrida completa tarda alrededor de 10 minutos en Windows.
 
 ```powershell
 node e2e/run.mjs           # o npm run test:e2e
 node e2e/run.mjs --keep    # deja el entorno levantado para investigar un fallo
 ```
 
-Levanta un proyecto Compose propio (`auth-login-e2e`, configurable con `E2E_PROJECT`; **borra sus contenedores y volúmenes**), sin puertos en el host, aplica migraciones, crea dos admins de prueba (`e2e/test-accounts.json`) y corre dos suites en el contenedor de Playwright: `app` (sin Google) y `google` (flujo completo contra un proveedor OIDC falso, `e2e/support/fake-oidc.mjs`). Reportes en `e2e/playwright-report/`.
+Levanta un proyecto Compose propio (`auth-login-e2e`, configurable con `E2E_PROJECT`; **borra sus contenedores y volúmenes**, por eso el script rechaza un nombre que no contenga `e2e` o que sea el del entorno de desarrollo: `auth-login` o tu `COMPOSE_PROJECT_NAME`), sin puertos en el host, aplica migraciones, crea dos admins de prueba (`e2e/test-accounts.json`) y corre dos suites en el contenedor de Playwright: `app` (sin Google) y `google` (flujo completo contra un proveedor OIDC falso, `e2e/support/fake-oidc.mjs`). Reportes en `e2e/playwright-report/`.
 
 - Detené antes el entorno de desarrollo (`docker compose down`): ambos montan la misma carpeta y compilan sobre ella.
+- Al terminar se borran contenedores y volúmenes, pero **las imágenes quedan en disco**; la del runner de Playwright pesa unos 3,7 GB. Se ven con `docker image ls` y se borran con `docker image rm`.
 - El entorno E2E fuerza `TRUST_PROXY=true` para simular un cliente distinto por test. Es solo para pruebas.
 
 ## Variables de entorno
@@ -303,15 +304,213 @@ Límites actuales:
 
 ### B. Sumarlo a una app existente (NestJS + React)
 
-1. Copiá `contract/` como workspace (o paquete) de tu proyecto.
-2. Backend: copiá `src/common/`, `src/config/`, `src/modules/auth/`, `src/modules/mail/` (y `admin/` si querés el ejemplo). Importá en tu `AppModule` lo mismo que `src/app.module.ts`, incluidos los guards globales **en ese orden** (CSRF, límite de intentos, sesión, roles). Con `SessionGuard` global, todo endpoint exige sesión salvo los marcados `@Public()`.
-3. Aplicá lo que hace `src/app.setup.ts` y `src/main.ts`: prefijo `api`, `trust proxy`, `cookie-parser`, pipe de validación, filtro de errores y hooks de apagado.
-4. Agregá los modelos de `prisma/schema.prisma` a tu esquema, generá la migración y traé `src/cli/seed-admin.ts` y `prisma/seed-admin.ts`. El backend es ESM.
-5. Frontend: copiá `src/features/auth/`, `src/shared/`, los layouts y `src/app/routes.ts`; montá las rutas como en `app/router.tsx`, envolvé la app con `QueryClientProvider` usando `app/query-client.ts`, y usá `shared/lib/http.ts` como único cliente de la API. Necesita Tailwind 4 con los tokens de `index.css` y el alias `@`.
-6. Serví frontend y API en el **mismo origen** (`/api` detrás de un proxy).
-7. Configurá variables, SMTP y Google; revisá dependencias desactualizadas y vulnerabilidades antes de adoptarlo.
+Supuestos (es lo único ensayado, ver [el alcance del ensayo](#alcance-del-ensayo-de-la-opción-b)): un repositorio con npm workspaces y las carpetas `backend/` y `frontend/` en la raíz; backend NestJS 12 en **ESM** con Prisma 7 y PostgreSQL; frontend React con Vite; Node 26.14. Con otra disposición hay que ajustar las rutas relativas a `.env` (`config/config.module.ts`, `cli/seed-admin.ts`, `prisma.config.ts`, `vite.config.ts`).
 
-La opción B no se ensayó sobre un proyecto real: es la guía de qué piezas dependen entre sí.
+#### 1. Copiar los archivos
+
+Desde un clon limpio de `reusable-components`. El script no pisa nada: avisa lo que ya existe para que lo fusiones a mano.
+
+```powershell
+$src = "C:\ruta\a\reusable-components\auth-login"
+$dst = "C:\ruta\a\mi-app"
+$items = @(
+  "contract",
+  "backend\src\common", "backend\src\config", "backend\src\cli", "backend\src\app.setup.ts",
+  "backend\src\modules\auth", "backend\src\modules\mail", "backend\src\modules\admin", "backend\src\modules\health",
+  "backend\prisma\seed-admin.ts", "backend\prisma.config.ts",
+  "backend\test", "backend\vitest.config.ts",
+  "frontend\src\app", "frontend\src\features\auth", "frontend\src\features\home", "frontend\src\shared",
+  "frontend\src\test", "frontend\src\mocks", "frontend\src\vite-env.d.ts", "frontend\src\index.css",
+  ".env.example"
+)
+foreach ($item in $items) {
+  $target = Join-Path $dst $item
+  if (Test-Path $target) { Write-Warning "Ya existe, fusionalo a mano: $item"; continue }
+  New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
+  Copy-Item -Recurse (Join-Path $src $item) $target
+}
+```
+
+`admin/` y `health/` son obligatorios con estos pasos: `app.module.ts` y los tests usan `health`, y la ruta `/admin` de `features/home` y los tests de roles usan `admin`.
+
+#### 2. Sumar scripts y dependencias
+
+Fusioná estos bloques en tus `package.json` (salen de los del componente). `contract` ya trae el suyo. Si ya tenés alguna de estas dependencias en otra versión mayor, esa combinación no está probada.
+
+Raíz. `contract` va primero: `npm run build --workspaces` respeta ese orden. `overrides` solo tiene efecto acá:
+
+<!-- package:root -->
+```json
+{
+  "workspaces": ["contract", "backend", "frontend"],
+  "engines": { "node": ">=26.14 <27" },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "overrides": { "effect": "3.22.6" },
+  "devDependencies": { "typescript": "~6.0.3" }
+}
+```
+
+`backend/package.json`:
+
+<!-- package:backend -->
+```json
+{
+  "type": "module",
+  "scripts": {
+    "prisma:generate": "prisma generate",
+    "dev": "npm run prisma:generate && nest start --watch",
+    "build": "npm run prisma:generate && nest build",
+    "start": "node dist/main.js",
+    "typecheck": "npm run prisma:generate && tsc -p tsconfig.json --noEmit",
+    "test": "npm run prisma:generate && vitest run",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:new": "prisma migrate dev",
+    "seed:admin": "node prisma/seed-admin.ts"
+  },
+  "dependencies": {
+    "@auth-login/contract": "*",
+    "@nestjs/common": "~12.6.3",
+    "@nestjs/config": "~12.1.1",
+    "@nestjs/core": "~12.6.3",
+    "@nestjs/platform-express": "~12.6.3",
+    "@nestjs/swagger": "~12.1.3",
+    "@nestjs/throttler": "~6.8.0",
+    "@prisma/adapter-pg": "~7.10.1",
+    "@prisma/client": "~7.10.1",
+    "argon2": "~0.45.2",
+    "cookie-parser": "~1.4.7",
+    "nodemailer": "~10.6.3",
+    "openid-client": "~6.9.1",
+    "reflect-metadata": "~0.2.2",
+    "rxjs": "~7.8.2",
+    "zod": "~4.6.7",
+    "zod-openapi": "~6.0.3"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "~12.0.15",
+    "@nestjs/schematics": "~12.0.0",
+    "@nestjs/testing": "~12.6.3",
+    "@types/cookie-parser": "~1.4.10",
+    "@types/express": "~5.0.6",
+    "@types/node": "~26.1.0",
+    "@types/supertest": "~7.2.1",
+    "prisma": "~7.10.1",
+    "supertest": "~7.3.2",
+    "vitest": "~5.1.2"
+  }
+}
+```
+
+`frontend/package.json`:
+
+<!-- package:frontend -->
+```json
+{
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:mock": "vite --mode mock",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@auth-login/contract": "*",
+    "@fontsource-variable/inter": "~5.3.0",
+    "@hookform/resolvers": "~7.0.12",
+    "@tanstack/react-query": "~5.108.4",
+    "axios": "~1.22.0",
+    "class-variance-authority": "~0.7.1",
+    "cn": "~0.5.2",
+    "radix-ui": "~1.8.2",
+    "react": "~19.3.1",
+    "react-dom": "~19.3.1",
+    "react-hook-form": "~7.92.0",
+    "react-router": "~8.5.3",
+    "zod": "~4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "~4.3.5",
+    "@testing-library/dom": "~10.4.2",
+    "@testing-library/jest-dom": "~8.0.0",
+    "@testing-library/react": "~16.3.3",
+    "@testing-library/user-event": "~14.6.14",
+    "@types/node": "~26.1.0",
+    "@types/react": "~19.3.3",
+    "@types/react-dom": "~19.3.0",
+    "@vitejs/plugin-react": "~6.3.1",
+    "jsdom": "~31.0.1",
+    "msw": "~3.0.8",
+    "tailwindcss": "~4.3.5",
+    "vite": "~8.4.1",
+    "vitest": "~5.1.2"
+  }
+}
+```
+
+El lint del componente (`eslint.config.js`, `.dependency-cruiser.cjs` y sus dependencias) es opcional y no forma parte de estos pasos.
+
+#### 3. Fusionar la configuración
+
+| Archivo de tu app | Qué hacer, tomando como referencia el mismo archivo del componente |
+|---|---|
+| `backend/prisma.config.ts` | Usá el del componente (lee `.env` de la raíz y define esquema, migraciones y `DATABASE_URL`) y sumá lo tuyo |
+| `backend/tsconfig.json`, `tsconfig.build.json`, `nest-cli.json` | Usá los del componente y volvé a sumar tus opciones. Hacen falta ESM (`nodenext`), `experimentalDecorators`, `emitDecoratorMetadata`, `isolatedModules`, y que el build deje `dist/main.js` y `dist/cli/` |
+| `backend/src/app.module.ts` | Sumá los `imports` y los cuatro guards globales, **en ese orden** (CSRF, límite de intentos, sesión, roles), y dejá tus módulos |
+| `backend/src/main.ts` | `import 'reflect-metadata'`, `NestFactory.create<NestExpressApplication>`, `configureApp(app)`, hooks de apagado y puerto desde `ConfigService`. Los tests importan `AppModule` desde `src/app.module.ts` y `configureApp` desde `src/app.setup.ts` |
+| `backend/prisma/schema.prisma` | Usá el `generator` y el `datasource` del componente (el código importa `src/generated/prisma/`; ajustá tus imports) y sumá sus enums y modelos a los tuyos |
+| `frontend/tsconfig.json` | Usá el del componente (alias `@`, tipos de Vite) y volvé a sumar tus opciones |
+| `frontend/vite.config.ts` | Sumá los plugins (`react`, `tailwindcss` y `msw` en modo `mock`), el alias `@`, `optimizeDeps`, el proxy `/api` y el bloque `test` |
+| `frontend/src/main.tsx` | Usá el del componente: importa `./index.css` y monta `app/App` (que ya trae `QueryClientProvider` y el router) |
+| `frontend/src/app/router.tsx` | Sumá tus rutas: dentro de `ProtectedLayout` las que exigen sesión, dentro de `PublicLayout` las demás |
+| `frontend/src/index.css` | Si ya tenías uno, dejá primero el del componente (los `@import` y tokens) y tus estilos después |
+| `frontend/index.html` | Que cargue `/src/main.tsx` y tenga `<meta name="referrer" content="no-referrer" />` (los enlaces de correo llevan tokens) |
+| `.gitignore` | `node_modules/`, `dist/`, `.env`, `backend/src/generated/` |
+| `.env` | En la **raíz** de tu app, a partir de `.env.example`. Ajustá `DATABASE_URL`, `COOKIE_SECRET` y SMTP |
+
+Efectos sobre tu código: con `SessionGuard` global **todos** tus endpoints exigen sesión salvo los marcados `@Public()`; los que modifican datos exigen además el token CSRF (en el frontend, usá `shared/lib/http.ts` como único cliente de la API). `configureApp` pone el prefijo global `api` y reemplaza el formato de errores y la validación.
+
+#### 4. Instalar, migrar y comprobar
+
+Con PostgreSQL y un servidor SMTP disponibles (en local sirve Mailpit), desde la raíz de tu app:
+
+```powershell
+npm install
+npm run build -w contract
+npm run db:migrate:new -w backend -- --name add_auth   # crea y aplica la migración
+npm run typecheck
+npm run build
+npm run seed:admin -w backend                          # opcional; necesita el build
+npm run dev -w backend                                 # en otra terminal: npm run dev -w frontend
+```
+
+Tests. El backend usa una base real: creá una de pruebas y apuntá ahí `DATABASE_URL`.
+
+```powershell
+$env:DATABASE_URL = "postgresql://usuario:clave@localhost:5432/mi_app_test"
+npm run db:migrate -w backend
+npm test
+Remove-Item Env:DATABASE_URL
+```
+
+Hay tests del componente que asumen que no hay nada más en la app:
+
+- `backend/test/openapi.e2e-spec.ts` compara la lista exacta de endpoints documentados: falla hasta que agregues los tuyos.
+- Varios tests de `frontend/src/features/` esperan que `/` sea la `HomePage` del componente: si la reemplazás, habrá que actualizarlos.
+
+Después: serví frontend y API en el **mismo origen** (`/api` detrás de un proxy), configurá SMTP y Google, y revisá dependencias desactualizadas y vulnerabilidades antes de adoptarlo.
+
+#### Alcance del ensayo de la opción B
+
+Se ensayó el 2026-12-05 sobre una app nueva y mínima, creada para la prueba: un backend NestJS ESM con un módulo y endpoint propios, un modelo de Prisma con una migración previa, y un frontend React + Vite con una página y una hoja de estilos propias. El script de copia corrió en Windows PowerShell 5.1; el resto, en contenedores Linux `node:26.14.0-bookworm-slim` (npm 11.21.3), instalando sin el `package-lock.json` del componente. Los `tsconfig*.json`, `nest-cli.json`, `prisma.config.ts`, `vite.config.ts` y los dos `main` se tomaron del componente tal cual, porque la app de prueba no tenía opciones propias que conservar.
+
+Resultado: la migración nueva se aplicó sobre la existente; `typecheck` y `build` pasaron; los tests pasaron (26 de contract, 267 de backend y 87 de frontend) después de agregar el endpoint propio a `openapi.e2e-spec.ts`, que antes era el único que fallaba; y con `npm run dev` en backend y frontend funcionaron, por HTTP a través del proxy de Vite, el registro, el correo en Mailpit, la verificación, el login, el endpoint propio (401 sin sesión, 200 con sesión), el logout, y el seed y acceso del admin.
+
+**No se ensayó:** la interfaz de la app destino en un navegador, la suite E2E, el modo `dev:mock`, el arranque o las imágenes de producción, Google, la ejecución sin contenedores, un backend CommonJS, otra disposición de carpetas, ni una app con autenticación, estilos o configuración propios de mayor tamaño.
 
 ## Producción
 

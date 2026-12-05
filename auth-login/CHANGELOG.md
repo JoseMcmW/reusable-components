@@ -16,6 +16,6 @@ Primera versión.
 - Roles `user` y `admin`, con script de seed del primer administrador.
 - Interfaz en React (tema oscuro, textos en español) y modo sin backend (`dev:mock`).
 - Paquete `contract` con los esquemas Zod compartidos.
-- Entorno local con Docker Compose (PostgreSQL, Mailpit, API y web), Dockerfiles de producción, tests, suite E2E de Playwright y CI.
+- Entorno local con Docker Compose (PostgreSQL, Mailpit, API y web), Dockerfiles de producción, tests, suite E2E de Playwright (que rechaza un nombre de proyecto Compose capaz de pisar el entorno de desarrollo) y CI.
 
 Las limitaciones conocidas están en el [README](README.md#limitaciones-y-avisos).

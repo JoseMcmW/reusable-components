@@ -1,15 +1,32 @@
 // Runs the E2E suite against a throwaway Compose environment. Only needs Docker and any recent Node on the
 // host. From auth-login/:  node e2e/run.mjs [--keep]
 //   E2E_PROJECT  Compose project name (default auth-login-e2e). Its containers and volumes are DELETED.
+//                It must contain "e2e" and differ from the development project.
 //   --keep       leave the environment running after the tests, to investigate a failure
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const project = process.env.E2E_PROJECT || 'auth-login-e2e';
 const keep = process.argv.includes('--keep');
 const accounts = JSON.parse(readFileSync(new URL('./test-accounts.json', import.meta.url), 'utf8'));
+
+// This script deletes the volumes of the project, so it must never point at an environment with data
+function developmentProjects() {
+  const envFile = new URL('../.env', import.meta.url);
+  const fromFile = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')).COMPOSE_PROJECT_NAME : undefined;
+  return ['auth-login', fromFile, process.env.COMPOSE_PROJECT_NAME].filter(Boolean);
+}
+
+if (!project.includes('e2e') || developmentProjects().includes(project)) {
+  console.error(
+    `Refusing to run with E2E_PROJECT="${project}": its containers and volumes would be DELETED.\n` +
+      'Use a name that contains "e2e" and is not the development project ("auth-login" or COMPOSE_PROJECT_NAME).',
+  );
+  process.exit(1);
+}
 
 const base = ['compose', '-p', project, '-f', 'compose.yaml', '-f', 'e2e/compose.e2e.yaml'];
 const withGoogle = [...base, '-f', 'e2e/compose.google.yaml'];
