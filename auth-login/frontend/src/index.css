@@ -9,7 +9,8 @@
   --foreground: #eef0f5;
   --muted-foreground: #9aa1b2;
   --border: #2b3040;
-  --input: #2b3040;
+  /* Outline of fields and secondary buttons: at least 3:1 on background and surface (WCAG 1.4.11) */
+  --input: #636b84;
   --primary: #f2a93b;
   --primary-foreground: #1a1206;
   --ring: #f2a93b;
