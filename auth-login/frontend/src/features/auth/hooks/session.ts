@@ -4,14 +4,30 @@ import { fetchMe, login, logout } from '../api/auth-api';
 
 const meQueryKey = ['auth', 'me'] as const;
 
+/** Nothing fetched for a user may be visible to the next one: every query outside "auth" is private. */
+function removePrivateQueries(client: QueryClient): void {
+  client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'auth' });
+}
+
 /** Current user; data is null without a session and undefined while unknown. */
 export function useMe() {
-  return useQuery({ queryKey: meQueryKey, queryFn: fetchMe, staleTime: 60_000 });
+  return useQuery({
+    queryKey: meQueryKey,
+    queryFn: async ({ client }) => {
+      const user = await fetchMe();
+      const previous = client.getQueryData<PublicUser | null>(meQueryKey);
+      // The session ended, or now belongs to someone else (signed in from another tab)
+      if (!user || (previous && previous.id !== user.id)) removePrivateQueries(client);
+      return user;
+    },
+    staleTime: 60_000,
+  });
 }
 
 async function setSession(client: QueryClient, user: PublicUser | null) {
   // An answer still in flight belongs to the previous session
   await client.cancelQueries({ queryKey: meQueryKey });
+  removePrivateQueries(client);
   client.setQueryData(meQueryKey, user);
 }
 
@@ -27,12 +43,5 @@ export function useLogin() {
 
 export function useLogout() {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: logout,
-    onSuccess: async () => {
-      await setSession(client, null);
-      // Nothing fetched for this user may be visible to the next one
-      client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'auth' });
-    },
-  });
+  return useMutation({ mutationFn: logout, onSuccess: () => setSession(client, null) });
 }

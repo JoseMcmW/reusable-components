@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockUser } from '@/mocks/handlers';
 import { renderApp } from '@/test/render-app';
@@ -26,6 +26,16 @@ describe('ResetPasswordPage', () => {
     // The session was closed: the login page does not redirect
     await user.click(screen.getByRole('link', { name: 'Iniciar sesión' }));
     expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+  });
+
+  it('removes the token from the address without adding a history entry', async () => {
+    const { location, router } = renderApp('/reset-password?token=valid-token');
+
+    await screen.findByLabelText('Contraseña nueva');
+
+    await waitFor(() => expect(location()).toBe('/reset-password'));
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(screen.getByLabelText('Contraseña nueva')).toBeInTheDocument();
   });
 
   it('applies the password policy', async () => {

@@ -9,11 +9,12 @@ import { routes } from '@/app/router';
 export function renderApp(url: string) {
   const user = userEvent.setup();
   const router = createMemoryRouter(routes, { initialEntries: [url] });
+  const client = createQueryClient();
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   const location = () => router.state.location.pathname + router.state.location.search;
-  return { user, router, location };
+  return { user, router, location, client };
 }

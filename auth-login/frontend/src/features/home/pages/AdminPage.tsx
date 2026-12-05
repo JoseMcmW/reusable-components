@@ -12,7 +12,8 @@ export function AdminPage() {
   const ping = useQuery({ queryKey: ['admin', 'ping'], queryFn: pingAdmin });
 
   function content() {
-    if (ping.isFetching) return <LoadingState label="Comprobando permisos…" />;
+    // A background refetch keeps the content; only the first load and a retry show the loader
+    if (ping.isPending || (ping.isError && ping.isFetching)) return <LoadingState label="Comprobando permisos…" />;
     if (ping.isError) {
       return (
         <>

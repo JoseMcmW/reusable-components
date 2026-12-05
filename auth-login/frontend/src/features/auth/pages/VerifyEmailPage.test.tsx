@@ -25,6 +25,16 @@ describe('VerifyEmailPage', () => {
     expect(posts[0]?.body).toEqual({ token: 'valid-token', password: 'my-secret-password' });
   });
 
+  it('removes the token from the address without adding a history entry', async () => {
+    const { location, router } = renderApp('/verify-email?token=valid-token');
+
+    await screen.findByLabelText('Contraseña');
+
+    await waitFor(() => expect(location()).toBe('/verify-email'));
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(screen.getByLabelText('Contraseña')).toBeInTheDocument();
+  });
+
   it('requires the password', async () => {
     const requests = recordRequests();
     const { user } = renderApp('/verify-email?token=valid-token');
@@ -45,7 +55,7 @@ describe('VerifyEmailPage', () => {
     await user.clear(screen.getByLabelText('Contraseña'));
     await submit(user, 'my-secret-password');
     expect(await screen.findByText(/Tu email quedó verificado/)).toBeInTheDocument();
-    expect(location()).toBe('/verify-email?token=valid-token');
+    expect(location()).toBe('/verify-email');
   });
 
   it('links to password recovery after a wrong password', async () => {

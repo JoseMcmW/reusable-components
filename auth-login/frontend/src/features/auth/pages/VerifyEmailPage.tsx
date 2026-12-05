@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { paths } from '@/app/routes';
 import { isApiError } from '@/shared/lib/api-error';
 import { FormField } from '@/shared/ui/form-field';
@@ -10,12 +10,12 @@ import { FormError } from '../components/FormError';
 import { LoginLink } from '../components/LoginLink';
 import { useResendVerification, useVerifyEmail } from '../hooks/account';
 import { useContractForm } from '../hooks/useContractForm';
+import { useLinkToken } from '../hooks/useLinkToken';
 import { resendSuccessMessage } from '../lib/messages';
 import { verifyEmailSchema } from '../schemas';
 
 export function VerifyEmailPage() {
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get('token') ?? '';
+  const token = useLinkToken();
   const verification = useVerifyEmail();
   const { register, handleSubmit, formState, showFieldErrors } = useContractForm(verifyEmailSchema, {
     token,
