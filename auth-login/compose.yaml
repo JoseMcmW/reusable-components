@@ -1,8 +1,7 @@
 # Local development environment: PostgreSQL, Mailpit, API and web with reload.
 #
-# api and web wait (idle, reported as unhealthy by api/web healthchecks) until
-# backend/package.json and frontend/package.json exist. Once they do, restart them:
-#   docker compose restart api web
+# From a new clone: copy .env.example to .env, `docker compose up -d --build --wait` and apply the migrations
+# (see README.md). Both api and web install their dependencies on start.
 # Conventions expected from the workspaces:
 #   contract: "build" script (rebuilt when api/web restart)
 #   backend:  "dev" script (watch mode, listens on PORT, serves /api/health)

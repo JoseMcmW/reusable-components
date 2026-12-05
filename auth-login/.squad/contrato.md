@@ -1,7 +1,8 @@
-# Contrato (versión 2) — `auth-login` v0.1.0
+# Contrato (versión 3) — `auth-login` v0.1.0
 
 Estado: aprobado. Solo el Arquitecto modifica este documento.
 Cambio v2 (2026-12-04, aprobado por Jose): verificar el email exige la contraseña (cierra el pre-registro por un tercero) y el seed de admin redefine la contraseña al promover.
+Cambio v3 (2026-12-04, aprobado por Jose): la vinculación automática de Google a una cuenta verificada exige que Google sea autoritativo para el email, y el rate limit de los endpoints de Google redirige al login.
 Catálogo revisado: `CATALOG.md` no tiene componentes publicados; no hay componentes para reutilizar.
 
 ## Stack
@@ -170,18 +171,19 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
 ### OAuth Google (OIDC, código + PKCE)
 - `openid-client` 6 con discovery de `https://accounts.google.com`. Scopes `openid email profile`.
 - `GET /api/auth/google?returnTo=/ruta`: genera `state`, `nonce` y `code_verifier` (PKCE S256). Los guarda en la cookie `__Host-oauth` / `oauth` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age=600`) con valor `base64url(json).HMAC(COOKIE_SECRET)`. Redirige a Google.
-- `returnTo` solo se acepta si empieza con `/` y no con `//` ni `/\` (evita open redirect); si no, `/`.
+- `returnTo` solo se acepta si empieza con `/` y no con `//` ni `/\` (evita open redirect), no tiene caracteres de control y no supera 1024 bytes; si no, `/`.
 - `GET /api/auth/google/callback`: verifica firma y vencimiento de la cookie, `state`, intercambia el código con el `code_verifier`, valida el ID token (firma, `iss`, `aud`, `exp`, `nonce`). Borra la cookie `oauth` siempre.
 - **Reglas de vinculación (anti-secuestro):**
   1. Existe `OAuthAccount(google, sub)` → inicia sesión con ese usuario (aunque el email de Google haya cambiado; el email local no se modifica).
   2. Si no, y `email_verified !== true` → rechaza (`google_email_not_verified`). Nunca se crea ni vincula con un email no verificado por Google.
   3. Si no, busca `User` por email normalizado:
      - **No existe** → crea `User` (`emailVerifiedAt = now`, `passwordHash = null`, rol `user`) + `OAuthAccount`.
-     - **Existe y está verificado** → crea `OAuthAccount` y vincula (ambos lados probaron control del correo).
+     - **Existe y está verificado** → crea `OAuthAccount` y vincula **solo si Google es autoritativo para el email**: el email termina en `@gmail.com`, o el ID token trae `hd` igual al dominio del email (comparación sin distinguir mayúsculas). Si no lo es, no vincula ni crea sesión y rechaza (`google_link_requires_password`).
      - **Existe y NO está verificado** → posible pre-registro de un atacante: vincula, marca verificado, **anula `passwordHash`**, borra todas las sesiones y tokens pendientes. El dueño real puede definir contraseña con "recuperar contraseña".
      - **Ya tiene otra cuenta Google vinculada** (otro `sub`) → rechaza (`google_account_conflict`).
   4. Crea sesión (misma cookie que el login) y redirige a `APP_URL + returnTo`.
-- Errores del callback: redirige a `APP_URL/login?error=<code>` con `code` en `google_failed`, `google_email_not_verified`, `google_account_conflict`, `google_disabled`. Nunca muestra detalles técnicos.
+- Errores del callback: redirige a `APP_URL/login?error=<code>` con `code` en `google_failed`, `google_email_not_verified`, `google_account_conflict`, `google_disabled`, `google_link_requires_password`, `google_rate_limited`. Nunca muestra detalles técnicos.
+- Al superar el rate limit, `/auth/google` y `/auth/google/callback` responden `302 APP_URL/login?error=google_rate_limited` con `Retry-After` (no JSON, porque son navegaciones del navegador). El callback borra la cookie `oauth` también en este caso.
 - Si faltan `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, Google queda deshabilitado: `GET /auth/config` informa `googleEnabled: false` y el frontend oculta el botón.
 
 ### Roles

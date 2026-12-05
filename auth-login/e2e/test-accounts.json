@@ -1,0 +1,7 @@
+{
+  "admins": [
+    { "email": "admin@e2e.test", "password": "e2e-only-admin-password" },
+    { "email": "admin2@e2e.test", "password": "e2e-only-admin-password" }
+  ],
+  "userPassword": "e2e-only-user-password"
+}

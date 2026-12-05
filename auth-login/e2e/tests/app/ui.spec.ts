@@ -1,0 +1,155 @@
+import type { Locator, Page } from '@playwright/test';
+import {
+  ADMINS,
+  expectAdminConfirmed,
+  expectSignedInAs,
+  field,
+  googleButton,
+  login,
+  newEmail,
+  register,
+} from '../../support/app';
+import { expect, test } from '../../support/fixtures';
+
+const { first } = ADMINS;
+
+const showGoogle = (page: Page) =>
+  page.route('**/api/auth/config', (route) => route.fulfill({ json: { googleEnabled: true } }));
+
+test('everything works with the keyboard and focus is visible', async ({ page }) => {
+  await showGoogle(page);
+  await page.goto('/login');
+  await expect(googleButton(page)).toBeVisible();
+  const order = [
+    googleButton(page),
+    field(page, 'Email'),
+    field(page, 'Contraseña'),
+    page.getByRole('link', { name: '¿Olvidaste tu contraseña?' }),
+    page.getByRole('link', { name: 'Crear cuenta' }),
+    page.getByRole('button', { name: 'Entrar' }),
+  ];
+  for (const element of order) {
+    await page.keyboard.press('Tab');
+    await expect(element).toBeFocused();
+    await expect(element).toHaveCSS('outline-style', 'solid');
+    await expect(element).toHaveCSS('outline-width', '2px');
+  }
+  // Submitting the empty form focuses the first error
+  await page.keyboard.press('Enter');
+  await expect(field(page, 'Email')).toBeFocused();
+  await page.keyboard.type(first.email);
+  await page.keyboard.press('Tab');
+  await page.keyboard.type(first.password);
+  await page.keyboard.press('Enter');
+  await expectSignedInAs(page, first.email);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Panel de administración' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expectAdminConfirmed(page);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Volver al inicio' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expectSignedInAs(page, first.email);
+  await page.getByRole('link', { name: 'Panel de administración' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Salir' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page).toHaveURL(/\/login/);
+});
+
+/** Contrast of the border against the backdrop and of the text against the own fill. */
+function contrast(locator: Locator) {
+  return locator.evaluate((node) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    const paint = (...colors: string[]) => {
+      context.clearRect(0, 0, 1, 1);
+      for (const color of colors) {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+      }
+      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const backdrop: string[] = [];
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      backdrop.unshift(getComputedStyle(parent).backgroundColor);
+    }
+    const style = getComputedStyle(node);
+    const luminance = (rgb: number[]) =>
+      rgb
+        .map((v) => v / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const ratio = (a: number[], b: number[]) => {
+      const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (light! + 0.05) / (dark! + 0.05);
+    };
+    return {
+      border: ratio(paint(...backdrop, style.backgroundColor, style.borderTopColor), paint(...backdrop)),
+      text: ratio(paint(...backdrop, style.backgroundColor, style.color), paint(...backdrop, style.backgroundColor)),
+    };
+  });
+}
+
+test('fields and secondary buttons meet the contrast minimums', async ({ page }) => {
+  await showGoogle(page);
+  const check = async (name: string, locator: Locator) => {
+    await expect(locator).toBeVisible();
+    await page.mouse.move(0, 0);
+    const ratios = await contrast(locator);
+    expect.soft(ratios.border, `${name} border`).toBeGreaterThanOrEqual(3);
+    expect.soft(ratios.text, `${name} text`).toBeGreaterThanOrEqual(4.5);
+  };
+  await page.goto('/login');
+  await check('email field', field(page, 'Email'));
+  await check('password field', field(page, 'Contraseña'));
+  await check('Google button', googleButton(page));
+  await register(page, newEmail('contrast'));
+  await check('resend button', page.getByRole('button', { name: 'Reenviar enlace de verificación' }));
+});
+
+async function expectNoHorizontalScroll(page: Page, name: string) {
+  const size = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, window: window.innerWidth }));
+  expect.soft(size.content, name).toBeLessThanOrEqual(size.window);
+}
+
+/** The brand panel appears from this width on. */
+const SPLIT = 760;
+const viewports = [
+  [320, 640],
+  [375, 812],
+  [759, 800],
+  [760, 800],
+  [1280, 800],
+] as const;
+const publicPaths = [
+  '/login',
+  '/register',
+  '/verify-email',
+  '/forgot-password',
+  '/reset-password',
+  `/reset-password?token=${'a'.repeat(43)}`,
+  '/nothing',
+];
+
+for (const [width, height] of viewports) {
+  test(`layout at ${width}px has no horizontal scroll`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await showGoogle(page);
+    for (const path of publicPaths) {
+      await page.goto(path);
+      await expect(page.getByRole('heading').first()).toBeVisible();
+      await expect(page.getByRole('complementary')).toBeVisible({ visible: width >= SPLIT });
+      await expectNoHorizontalScroll(page, path);
+    }
+    await register(page, newEmail(`${'a'.repeat(40)}-${width}`, `${'b'.repeat(60)}.test`));
+    await expectNoHorizontalScroll(page, 'registration with a long email');
+    await login(page, first.email, first.password);
+    await expectSignedInAs(page, first.email);
+    await expectNoHorizontalScroll(page, 'home');
+    await page.goto('/admin');
+    await expectAdminConfirmed(page);
+    await expectNoHorizontalScroll(page, 'admin');
+  });
+}

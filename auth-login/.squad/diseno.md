@@ -7,3 +7,4 @@ Base aprobada: `prototipos/B-dividido.html`.
 - Estados obligatorios: carga, error (por campo y general), éxito y vacío; foco visible y uso por teclado.
 - Tema solo oscuro en v0.1.0; todo por variables CSS para cambiarlo en cada app.
 - Pendiente: revisión con capturas (móvil, escritorio, contraste) sobre la implementación real.
+- Ajuste aprobado (2026-12-04): el borde de campos y botón secundario se aclara hasta al menos 3:1 (WCAG 1.4.11); el valor final está en los tokens del frontend.

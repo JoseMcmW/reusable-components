@@ -29,3 +29,7 @@ Registro abierto: el Orquestador suma puntos durante el proyecto y se revisan co
 - 14. El diseño aprobado tenía un hueco de pre-registro; lo detectó Backend al implementar. Revisar amenazas de auth en fase 1.
 - 15. Los tokens de diseño aprobados no cumplen contraste en bordes (WCAG 1.4.11); validar contraste antes de aprobar.
 - 16. Lanzar dos agentes largos en paralelo agotó el límite de uso del plan.
+- 17. T5 necesitó 3 rondas de Review por datos del usuario anterior en caché: sumar a los estándares de frontend la limpieza de caché al cambiar de sesión.
+- 18. La suite E2E que pide cada tarjeta quedó diferida a T6 y los scripts de QA viven fuera del repo: definir en fase 2 quién crea `e2e/` y cuándo.
+- 19. Los documentos `.squad/` viajaron dentro de la rama de una feature y obligaron a conciliar la copia local al mergear (relacionado con el punto 9).
+- 20. (Pedido de Jose) Reviewer y QA deberían aprobar el PR con la revisión formal de GitHub (Approve), además del comentario con el veredicto. Hoy no es posible: todos los agentes usan la cuenta autora y GitHub no deja aprobar un PR propio. Requiere identidades separadas para Reviewer y QA (GitHub Apps o cuentas con acceso al repo) y definir en `flujo-pr.md` cómo se usan; dos aprobaciones distintas necesitan dos identidades.
