@@ -1,8 +1,11 @@
 # Estado
 - Proyecto: componente reusable `auth-login`
-- Fase actual: 3 (desarrollo), última tarjeta
-- Último avance: T6 (JOS-10) en PR #6, CI en verde según el informe de DevOps
-- Próximo paso: Review, QA, merge y tag `auth-login-v0.1.0`; después mostrar a Jose `mejoras-flujo.md`
-- Esperando del usuario: credenciales de Google (las carga él en `.env`)
+- Fase actual: terminado. Versión 0.1.0 publicada (tag `auth-login-v0.1.0`, 609495d); T1 a T6 mergeadas (PR #1 a #6)
+- Mejoras: Jose informó el 2026-12-05 que las aplicó a la skill
+- Pendiente de Jose: crear en Linear los estados `In QA` y `Ready to Merge` (verificado: faltan); crear las GitHub Apps según `github-apps.md` (variables `SQUAD_*` sin definir en esta sesión; aprobaciones sin probar); revisar y borrar `qa-e2e-JOS-8`, `qa-e2e-JOS-9` y los restos de Docker `auth-login-jos6*` y `qa6core-net`
+- Catálogo: `ubicaciones.md` de la skill ya apunta a `CATALOG.md` (verificado el 2026-12-05)
+- Pendiente sin probar: Google con credenciales reales (las carga Jose en `.env`), SMTP real, HTTPS en producción
+- Posible 0.1.1: la guarda de `E2E_PROJECT` no expande variables del `.env`; la etapa `build` de los Dockerfiles copia `e2e/`; `mail.ts` asume el orden de Mailpit
+- Documentos de cierre: se suben con JOS-11 por PR desde una rama `docs/`
 - Equipo y proyecto de Linear: JOS, proyecto P-JOS-1 "auth-login". Sin estados In QA / Ready to Merge: usar In Review + etiqueta `qa` o `ready-to-merge`
-- Vía de GitHub (MCP o gh): `gh` para crear repo, PRs y push (el MCP devuelve 403 al crear repos)
+- Vía de GitHub: `gh` (cuenta JoseMcmW)
