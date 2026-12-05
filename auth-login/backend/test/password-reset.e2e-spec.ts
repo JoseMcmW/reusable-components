@@ -65,7 +65,7 @@ describe('password recovery (H5)', () => {
     expect((await ctx.client().post('/api/auth/login', { email: user.email, password: PASSWORD })).status).toBe(401);
     await ctx.signedIn(user.email, NEW_PASSWORD);
     for (const used of [token, verification]) {
-      const response = used === token ? await reset(used) : await ctx.client().post('/api/auth/email/verify', { token: used });
+      const response = used === token ? await reset(used) : await ctx.client().post('/api/auth/email/verify', { token: used, password: NEW_PASSWORD });
       expect(response.status).toBe(400);
       expect(response.body.error.code).toBe('INVALID_OR_EXPIRED_TOKEN');
     }

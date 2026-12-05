@@ -16,11 +16,9 @@ async function seed(): Promise<void> {
 
   const app = await NestFactory.createApplicationContext(AppModule, { abortOnError: false, logger: ['error', 'warn'] });
   try {
-    const { outcome, emailVerified } = await app.get(AdminSeedService).ensureAdmin(email, password);
+    const outcome = await app.get(AdminSeedService).ensureAdmin(email, password);
     console.log(`Admin ${outcome}`);
-    if (!emailVerified) {
-      console.warn('This account is not verified: use "forgot password" to set a password and verify it.');
-    }
+    if (outcome === 'unchanged') console.log('It already is a verified admin: ADMIN_PASSWORD is ignored.');
   } finally {
     await app.close();
   }

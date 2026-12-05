@@ -39,6 +39,17 @@ export class OneTimeTokenService {
     });
   }
 
+  /** Owner of a usable token, without using it. Expired tokens are deleted when read. */
+  async ownerOf(token: string, type: TokenType): Promise<string> {
+    const found = await this.tokens.findByHash(sha256Hex(token));
+    if (!found || found.type !== type || found.usedAt) throw new AppError('INVALID_OR_EXPIRED_TOKEN');
+    if (found.expiresAt.getTime() <= Date.now()) {
+      await this.tokens.delete(found.id);
+      throw new AppError('INVALID_OR_EXPIRED_TOKEN');
+    }
+    return found.userId;
+  }
+
   /**
    * Uses the token and applies its effect in one transaction. Unknown, used, expired and wrong type
    * tokens all fail with the same error.
@@ -48,19 +59,13 @@ export class OneTimeTokenService {
     type: TokenType,
     apply: (userId: string, tx: Transaction) => Promise<void>,
   ): Promise<void> {
-    const tokenHash = sha256Hex(token);
-    const found = await this.tokens.findByHash(tokenHash);
-    if (!found || found.type !== type) throw new AppError('INVALID_OR_EXPIRED_TOKEN');
-    if (found.expiresAt.getTime() <= Date.now()) {
-      await this.tokens.delete(found.id);
-      throw new AppError('INVALID_OR_EXPIRED_TOKEN');
-    }
+    const userId = await this.ownerOf(token, type);
     await this.transactions.run(async (tx) => {
-      await this.users.lock(found.userId, tx);
-      if (!(await this.tokens.consume(tokenHash, type, new Date(), tx))) {
+      await this.users.lock(userId, tx);
+      if (!(await this.tokens.consume(sha256Hex(token), type, new Date(), tx))) {
         throw new AppError('INVALID_OR_EXPIRED_TOKEN');
       }
-      await apply(found.userId, tx);
+      await apply(userId, tx);
     });
   }
 

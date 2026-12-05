@@ -36,6 +36,46 @@ function setup(existing: UserRecord | null) {
   return { registration, recovery, users, hash, mailer, background };
 }
 
+describe('email verification', () => {
+  function verification(passwordMatches: boolean) {
+    const tokens = { ownerOf: vi.fn().mockResolvedValue(user.id), consume: vi.fn() };
+    const verify = vi.fn().mockResolvedValue(passwordMatches);
+    const service = new RegistrationService(
+      { findById: vi.fn().mockResolvedValue(user) } as unknown as UserRepository,
+      tokens as unknown as OneTimeTokenService,
+      { verify } as unknown as PasswordHasher,
+      {} as AuthMailer,
+      new BackgroundTasks(),
+    );
+    const execute = () => service.verifyEmail({ token: 'token', password: 'password' });
+    return { execute, tokens, verify };
+  }
+
+  it('does not use the token when the password does not match', async () => {
+    const { execute, tokens, verify } = verification(false);
+
+    await expect(execute()).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    expect(verify).toHaveBeenCalledWith('hash', 'password');
+    expect(tokens.consume).not.toHaveBeenCalled();
+  });
+
+  it('uses the token with the right password', async () => {
+    const { execute, tokens } = verification(true);
+
+    await execute();
+
+    expect(tokens.consume).toHaveBeenCalledWith('token', 'email_verification', expect.any(Function));
+  });
+
+  it('checks the token before the password', async () => {
+    const { execute, tokens, verify } = verification(true);
+    tokens.ownerOf.mockRejectedValue(new Error('invalid token'));
+
+    await expect(execute()).rejects.toThrow('invalid token');
+    expect(verify).not.toHaveBeenCalled();
+  });
+});
+
 describe('anti-enumeration of the email requests', () => {
   it.each([
     ['a new email', null, 'sendVerification'],

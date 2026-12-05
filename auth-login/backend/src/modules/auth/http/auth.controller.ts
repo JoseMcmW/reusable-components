@@ -15,8 +15,8 @@ import {
   type RegisterInput,
   resetPasswordSchema,
   type ResetPasswordInput,
-  tokenSchema,
-  type TokenInput,
+  verifyEmailSchema,
+  type VerifyEmailInput,
 } from '@auth-login/contract';
 import { Body, Controller, Get, Header, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ApiCookieAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
@@ -88,9 +88,9 @@ export class AuthController {
   @RateLimit(RATE_LIMITS.tokenUse)
   @ApiCsrf()
   @ApiNoContentResponse()
-  @apiErrors('VALIDATION_ERROR', 'INVALID_OR_EXPIRED_TOKEN', 'CSRF_INVALID', 'RATE_LIMITED')
-  async verifyEmail(@Body({ schema: tokenSchema }) { token }: TokenInput): Promise<void> {
-    await this.registration.verifyEmail(token);
+  @apiErrors('VALIDATION_ERROR', 'INVALID_OR_EXPIRED_TOKEN', 'INVALID_CREDENTIALS', 'CSRF_INVALID', 'RATE_LIMITED')
+  async verifyEmail(@Body({ schema: verifyEmailSchema }) input: VerifyEmailInput): Promise<void> {
+    await this.registration.verifyEmail(input);
   }
 
   @Public()
@@ -111,13 +111,16 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @RateLimit(RATE_LIMITS.login)
   @ApiCsrf()
-  @zodResponse(userResponseSchema, { description: 'Sets the session cookie and clears the csrf cookie' })
+  @zodResponse(userResponseSchema, {
+    description: 'Sets the session cookie, revoking the one sent, and clears the csrf cookie',
+  })
   @apiErrors('VALIDATION_ERROR', 'INVALID_CREDENTIALS', 'EMAIL_NOT_VERIFIED', 'CSRF_INVALID', 'RATE_LIMITED')
   async signIn(
     @Body({ schema: loginSchema }) input: LoginInput,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ user: PublicUser }> {
-    const { user, sessionToken } = await this.login.execute(input);
+    const { user, sessionToken } = await this.login.execute(input, this.sessionCookie.read(request));
     this.sessionCookie.start(response, sessionToken);
     return { user };
   }

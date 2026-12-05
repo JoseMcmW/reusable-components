@@ -24,7 +24,11 @@ export class LoginService {
     return { googleEnabled: Boolean(id && secret) };
   }
 
-  async execute({ email, password }: LoginInput): Promise<{ user: PublicUser; sessionToken: string }> {
+  /** `previousToken`: the session the caller still carries; it is revoked once the new one exists. */
+  async execute(
+    { email, password }: LoginInput,
+    previousToken?: string,
+  ): Promise<{ user: PublicUser; sessionToken: string }> {
     const user = await this.users.findByEmail(email);
     // Always runs a hash, so that unknown emails take as long as wrong passwords
     const matches = await this.hasher.verify(user?.passwordHash ?? null, password);
@@ -34,6 +38,7 @@ export class LoginService {
 
     const sessionToken = await this.sessions.create(user.id, user.passwordHash);
     if (!sessionToken) throw new AppError('INVALID_CREDENTIALS');
+    if (previousToken) await this.sessions.revoke(previousToken);
     return { user: toPublicUser(user), sessionToken };
   }
 }

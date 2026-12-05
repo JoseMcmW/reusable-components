@@ -6,11 +6,10 @@ const oneTimeTokenSchema = z.string().min(1).max(256);
 export const registerSchema = z.object({ email: emailSchema, password: passwordSchema });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
-/** No minimum length policy on login; the maximum still protects the password hash. */
-export const loginSchema = z.object({
-  email: emailSchema,
-  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
-});
+/** An existing password being checked: no minimum length policy; the maximum still protects the hash. */
+const currentPasswordSchema = z.string().min(1).max(PASSWORD_MAX_LENGTH);
+
+export const loginSchema = z.object({ email: emailSchema, password: currentPasswordSchema });
 export type LoginInput = z.infer<typeof loginSchema>;
 
 export const emailOnlySchema = z.object({ email: emailSchema });
@@ -18,6 +17,9 @@ export type EmailOnlyInput = z.infer<typeof emailOnlySchema>;
 
 export const tokenSchema = z.object({ token: oneTimeTokenSchema });
 export type TokenInput = z.infer<typeof tokenSchema>;
+
+export const verifyEmailSchema = z.object({ token: oneTimeTokenSchema, password: currentPasswordSchema });
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 
 export const resetPasswordSchema = z.object({ token: oneTimeTokenSchema, password: passwordSchema });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

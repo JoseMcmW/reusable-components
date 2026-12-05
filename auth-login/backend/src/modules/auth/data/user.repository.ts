@@ -48,7 +48,7 @@ export class UserRepository {
     await tx.user.updateMany({ where: { id, emailVerifiedAt: null }, data: { emailVerifiedAt: at } });
   }
 
-  async setRole(id: string, role: Role): Promise<void> {
-    await this.prisma.user.update({ where: { id }, data: { role } });
+  async setRole(id: string, role: Role, tx: Transaction): Promise<void> {
+    await tx.user.update({ where: { id }, data: { role } });
   }
 }

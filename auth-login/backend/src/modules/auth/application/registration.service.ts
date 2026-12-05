@@ -1,6 +1,7 @@
-import type { RegisterInput } from '@auth-login/contract';
+import type { RegisterInput, VerifyEmailInput } from '@auth-login/contract';
 import { Injectable } from '@nestjs/common';
 import { BackgroundTasks } from '../../../common/background/background-tasks.js';
+import { AppError } from '../../../common/errors/app-error.js';
 import { AuthMailer } from '../../mail/application/auth-mailer.js';
 import { UserRepository, type UserRecord } from '../data/user.repository.js';
 import { OneTimeTokenService } from './one-time-token.service.js';
@@ -25,7 +26,16 @@ export class RegistrationService {
     this.background.run('register', () => this.completeRegistration(email, passwordHash));
   }
 
-  async verifyEmail(token: string): Promise<void> {
+  /**
+   * The link proves control of the mailbox and the password proves who registered, so that nobody can
+   * make the owner of an email activate an account with a password chosen by someone else. A wrong
+   * password leaves the token usable.
+   */
+  async verifyEmail({ token, password }: VerifyEmailInput): Promise<void> {
+    const ownerId = await this.tokens.ownerOf(token, 'email_verification');
+    const user = await this.users.findById(ownerId);
+    if (!(await this.hasher.verify(user?.passwordHash ?? null, password))) throw new AppError('INVALID_CREDENTIALS');
+    // Every change of password annuls the pending tokens, so this fails if it changed meanwhile
     await this.tokens.consume(token, 'email_verification', (userId, tx) =>
       this.users.markEmailVerified(userId, new Date(), tx),
     );

@@ -22,7 +22,8 @@ describe('registration and email verification (H1, H2)', () => {
     await ctx.idle();
     return response;
   };
-  const verify = (token: string) => ctx.client().post('/api/auth/email/verify', { token });
+  const verify = (token: string, password = PASSWORD) =>
+    ctx.client().post('/api/auth/email/verify', { token, password });
   const resend = async (email: string) => {
     const response = await ctx.client().post('/api/auth/email/resend', { email });
     await ctx.idle();
@@ -98,6 +99,73 @@ describe('registration and email verification (H1, H2)', () => {
     expect((await findUser(email)).emailVerifiedAt).toBeInstanceOf(Date);
     expect(second.status).toBe(400);
     expect(second.body.error.code).toBe('INVALID_OR_EXPIRED_TOKEN');
+  });
+
+  it('answers 401 to a wrong password without using the token', async () => {
+    const email = ctx.newEmail();
+    await register(email);
+    const token = ctx.mail.token(email);
+
+    const wrong = await verify(token, 'x');
+
+    expect(wrong.status).toBe(401);
+    expect(wrong.body.error.code).toBe('INVALID_CREDENTIALS');
+    expect((await findUser(email)).emailVerifiedAt).toBeNull();
+    expect((await verify(token)).status).toBe(204);
+  });
+
+  it('answers 401 for an account without password, keeping the token', async () => {
+    const email = ctx.newEmail();
+    await register(email);
+    const token = ctx.mail.token(email);
+    await ctx.prisma.user.update({ where: { email }, data: { passwordHash: null } });
+
+    const response = await verify(token);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('INVALID_CREDENTIALS');
+    const stored = await ctx.prisma.authToken.findUniqueOrThrow({ where: { tokenHash: sha256(token) } });
+    expect(stored.usedAt).toBeNull();
+  });
+
+  it('requires the password, without applying the length policy', async () => {
+    const missing = await ctx.client().post('/api/auth/email/verify', { token: 'unknown-token' });
+
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.code).toBe('VALIDATION_ERROR');
+    expect((await verify('unknown-token', 'x')).body.error.code).toBe('INVALID_OR_EXPIRED_TOKEN');
+  });
+
+  it('lets only one of several concurrent verifications use the token', async () => {
+    const email = ctx.newEmail();
+    await register(email);
+    const token = ctx.mail.token(email);
+
+    const responses = await Promise.all(Array.from({ length: 5 }, () => verify(token)));
+
+    expect(responses.map((response) => response.status).sort()).toEqual([204, 400, 400, 400, 400]);
+  });
+
+  it('protects the owner of an email registered by someone else, who recovers it with forgot and reset', async () => {
+    const email = ctx.newEmail();
+    const attackers = 'chosen by a third party';
+    const owners = 'chosen by the real owner';
+    await register(email, attackers);
+    const verification = ctx.mail.token(email);
+
+    // The owner receives the link but does not know the password
+    expect((await verify(verification, owners)).status).toBe(401);
+    expect((await findUser(email)).emailVerifiedAt).toBeNull();
+
+    await ctx.client().post('/api/auth/password/forgot', { email });
+    await ctx.idle();
+    const reset = await ctx.client().post('/api/auth/password/reset', { token: ctx.mail.token(email), password: owners });
+
+    expect(reset.status).toBe(204);
+    expect((await findUser(email)).emailVerifiedAt).toBeInstanceOf(Date);
+    await ctx.signedIn(email, owners);
+    expect((await ctx.client().post('/api/auth/login', { email, password: attackers })).status).toBe(401);
+    expect((await verify(verification, attackers)).status).toBe(400);
   });
 
   it('rejects expired, unknown and wrong type tokens, deleting the expired one', async () => {

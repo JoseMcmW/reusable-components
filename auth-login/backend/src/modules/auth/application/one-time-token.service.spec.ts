@@ -57,11 +57,19 @@ describe('OneTimeTokenService', () => {
     expect(apply).toHaveBeenCalledWith('user-1', {});
   });
 
+  it('tells the owner of a token without using it', async () => {
+    const { service, tokens } = setup();
+
+    await expect(service.ownerOf('secret', 'password_reset')).resolves.toBe('user-1');
+    expect(tokens.consume).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['unknown', null, true],
     ['of another type', { ...pending, type: 'email_verification' as const }, true],
     ['expired', { ...pending, expiresAt: new Date(Date.now() - 1) }, true],
-    ['already used', pending, false],
+    ['already used', { ...pending, usedAt: new Date() }, true],
+    ['used by a concurrent request', pending, false],
   ])('rejects a token that is %s', async (_name, found, consumed) => {
     const apply = vi.fn();
 

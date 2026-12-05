@@ -117,7 +117,7 @@ describe('Zod contract integration', () => {
       'GET /api/auth/config': '200',
       'GET /api/auth/csrf': '200',
       'POST /api/auth/register': '202 400 403 429',
-      'POST /api/auth/email/verify': '204 400 403 429',
+      'POST /api/auth/email/verify': '204 400 401 403 429',
       'POST /api/auth/email/resend': '202 400 403 429',
       'POST /api/auth/login': '200 400 401 403 429',
       'POST /api/auth/logout': '204 403',

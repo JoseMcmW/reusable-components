@@ -73,7 +73,7 @@ describe('rate limits', () => {
   it.each([
     ['register', 5, 3600, {}],
     ['password/reset', 10, 900, { token: 'unknown', password: 'long enough password' }],
-    ['email/verify', 10, 900, { token: 'unknown' }],
+    ['email/verify', 10, 900, { token: 'unknown', password: 'password' }],
   ])('%s: %i per window for an address, counting rejected input', async (path, limit, window, body) => {
     const client = ctx.client();
     const url = `/api/auth/${path}`;

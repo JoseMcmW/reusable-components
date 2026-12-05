@@ -18,14 +18,15 @@ function setup(options: { found?: UserRecord | null; matches?: boolean; token?: 
   const { found = user, matches = true, token = 'session-token', env = {} } = options;
   const verify = vi.fn().mockResolvedValue(matches);
   const create = vi.fn().mockResolvedValue(token);
+  const revoke = vi.fn();
   const service = new LoginService(
     { findByEmail: vi.fn().mockResolvedValue(found) } as unknown as UserRepository,
     { verify } as unknown as PasswordHasher,
-    { create } as unknown as SessionService,
+    { create, revoke } as unknown as SessionService,
     { get: (name: string) => (env as Record<string, string>)[name] } as unknown as ConfigService<Env, true>,
   );
-  const execute = () => service.execute({ email: user.email, password: 'password' });
-  return { service, execute, verify, create };
+  const execute = (previousToken?: string) => service.execute({ email: user.email, password: 'password' }, previousToken);
+  return { service, execute, verify, create, revoke };
 }
 
 describe('LoginService', () => {
@@ -37,6 +38,16 @@ describe('LoginService', () => {
       user: { id: 'user-1', email: user.email, role: 'user', emailVerified: true, hasPassword: true },
     });
     expect(create).toHaveBeenCalledWith('user-1', 'stored-hash');
+  });
+
+  it('revokes the previous session only when the new one is opened', async () => {
+    const success = setup();
+    await success.execute('previous-token');
+    expect(success.revoke).toHaveBeenCalledWith('previous-token');
+
+    const failure = setup({ matches: false });
+    await expect(failure.execute('previous-token')).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    expect(failure.revoke).not.toHaveBeenCalled();
   });
 
   it('verifies a hash even for an unknown email', async () => {

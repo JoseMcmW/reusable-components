@@ -80,19 +80,35 @@ describe('login, session and logout (H3)', () => {
     expect(stored!.expiresAt.getTime() - stored!.createdAt.getTime()).toBe(30 * DAY);
   });
 
-  it('creates a new session on every login, ignoring the cookie sent', async () => {
+  it('creates a new session on every login and revokes the one of the cookie sent', async () => {
     const user = await ctx.createUser();
     const client = await ctx.signedIn(user.email);
-    const first = client.cookies.get('sid');
+    const other = await ctx.signedIn(user.email);
+    const first = client.cookies.get('sid')!;
 
-    await client.post('/api/auth/login', { email: user.email, password: PASSWORD });
+    expect((await client.post('/api/auth/login', { email: user.email, password: PASSWORD })).status).toBe(200);
     const planted = ctx.client();
     planted.cookies.set('sid', 'chosen-by-an-attacker');
     await planted.post('/api/auth/login', { email: user.email, password: PASSWORD });
 
     expect(client.cookies.get('sid')).not.toBe(first);
     expect(planted.cookies.get('sid')).not.toBe('chosen-by-an-attacker');
+    expect(await sessionOf(first)).toBeNull();
+    expect((await other.get('/api/auth/me')).status).toBe(200);
     expect(await sessionsOf(user.id)).toHaveLength(3);
+  });
+
+  it('revokes the session of another account when signing in over it, but not on a failed login', async () => {
+    const before = await ctx.createUser();
+    const after = await ctx.createUser();
+    const client = await ctx.signedIn(before.email);
+
+    expect((await client.post('/api/auth/login', { email: after.email, password: 'a wrong password' })).status).toBe(401);
+    expect(await sessionsOf(before.id)).toHaveLength(1);
+    expect((await client.post('/api/auth/login', { email: after.email, password: PASSWORD })).status).toBe(200);
+
+    expect(await sessionsOf(before.id)).toEqual([]);
+    expect(await sessionsOf(after.id)).toHaveLength(1);
   });
 
   it('GET /auth/me returns the user of the cookie', async () => {
