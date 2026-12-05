@@ -37,6 +37,13 @@ const envSchema = z
     if (env.NODE_ENV === 'production' && !env.COOKIE_SECURE) {
       ctx.addIssue({ code: 'custom', path: ['COOKIE_SECURE'], message: 'must be true when NODE_ENV=production' });
     }
+    // One without the other would leave Google disabled without saying why
+    if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
+      const [missing, present] = env.GOOGLE_CLIENT_ID
+        ? ['GOOGLE_CLIENT_SECRET', 'GOOGLE_CLIENT_ID']
+        : ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'];
+      ctx.addIssue({ code: 'custom', path: [missing], message: `is required when ${present} is set (set both or none)` });
+    }
     if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && !env.GOOGLE_REDIRECT_URI) {
       ctx.addIssue({ code: 'custom', path: ['GOOGLE_REDIRECT_URI'], message: 'is required when Google is configured' });
     }
@@ -53,7 +60,9 @@ export function parseEnv(source: Record<string, unknown>): Env {
 
   const problems = result.error.issues.map((issue) => {
     const name = issue.path.join('.');
-    return `- ${name}: ${input[name] === undefined ? 'is required' : issue.message}`;
+    // Our own rules explain themselves; for the rest, a missing variable is the clearer message
+    const missing = issue.code !== 'custom' && input[name] === undefined;
+    return `- ${name}: ${missing ? 'is required' : issue.message}`;
   });
   throw new Error(`Invalid environment configuration:\n${problems.join('\n')}`);
 }

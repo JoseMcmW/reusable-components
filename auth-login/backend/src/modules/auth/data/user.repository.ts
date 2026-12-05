@@ -15,17 +15,17 @@ export interface UserRecord {
 export class UserRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findByEmail(email: string): Promise<UserRecord | null> {
-    return this.prisma.user.findUnique({ where: { email } });
+  findByEmail(email: string, tx: Transaction = this.prisma): Promise<UserRecord | null> {
+    return tx.user.findUnique({ where: { email } });
   }
 
-  findById(id: string): Promise<UserRecord | null> {
-    return this.prisma.user.findUnique({ where: { id } });
+  findById(id: string, tx: Transaction = this.prisma): Promise<UserRecord | null> {
+    return tx.user.findUnique({ where: { id } });
   }
 
   /** null when the email is already taken, also by a concurrent request. */
-  async create(data: Omit<UserRecord, 'id'>): Promise<UserRecord | null> {
-    const [user] = await this.prisma.user.createManyAndReturn({ data: [data], skipDuplicates: true });
+  async create(data: Omit<UserRecord, 'id'>, tx: Transaction = this.prisma): Promise<UserRecord | null> {
+    const [user] = await tx.user.createManyAndReturn({ data: [data], skipDuplicates: true });
     return user ?? null;
   }
 
@@ -39,7 +39,8 @@ export class UserRepository {
     return rows[0] ?? null;
   }
 
-  async setPasswordHash(id: string, passwordHash: string, tx: Transaction): Promise<void> {
+  /** null annuls the password. */
+  async setPasswordHash(id: string, passwordHash: string | null, tx: Transaction): Promise<void> {
     await tx.user.update({ where: { id }, data: { passwordHash } });
   }
 

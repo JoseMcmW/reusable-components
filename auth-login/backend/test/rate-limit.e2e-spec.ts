@@ -82,6 +82,20 @@ describe('rate limits', () => {
     await expectLimited(client, url, body, window);
   });
 
+  it.each(['google', 'google/callback'])('%s: 20 per 15 minutes for an address', async (path) => {
+    const client = ctx.client();
+    const url = `/api/auth/${path}`;
+
+    expect(await statuses(20, () => client.get(url))).toEqual(Array(20).fill(302));
+    const response = await client.get(url);
+    expect(response.status).toBe(429);
+    expect(response.body.error.code).toBe('RATE_LIMITED');
+    expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+    expect(Number(response.headers['retry-after'])).toBeLessThanOrEqual(900);
+    // Per address
+    expect((await ctx.client().get(url)).status).toBe(302);
+  });
+
   it('does not count requests rejected by the CSRF check', async () => {
     const client = ctx.client();
     const body = { email: ctx.newEmail(), password: wrong };

@@ -1,5 +1,7 @@
 // Environment of the test runs. CI and Compose already provide most variables.
 process.env.NODE_ENV = 'test';
+// No test may reach the real Google: the suites that enable it replace the client with a double
+for (const name of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI']) delete process.env[name];
 const defaults = {
   DATABASE_URL: 'postgresql://auth:auth@localhost:5432/auth_login',
   APP_URL: 'http://localhost:5173',

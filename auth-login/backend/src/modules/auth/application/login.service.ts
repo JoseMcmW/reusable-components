@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Env } from '../../../config/env.schema.js';
 import { UserRepository } from '../data/user.repository.js';
+import { isGoogleEnabled } from './google-settings.js';
 import { PasswordHasher } from './password-hasher.js';
 import { toPublicUser } from './public-user.js';
 import { SessionService } from './session.service.js';
@@ -19,9 +20,7 @@ export class LoginService {
 
   /** Sign-in methods the client may offer. */
   publicConfig(): AuthConfig {
-    const id = this.config.get('GOOGLE_CLIENT_ID', { infer: true });
-    const secret = this.config.get('GOOGLE_CLIENT_SECRET', { infer: true });
-    return { googleEnabled: Boolean(id && secret) };
+    return { googleEnabled: isGoogleEnabled(this.config) };
   }
 
   /** `previousToken`: the session the caller still carries; it is revoked once the new one exists. */

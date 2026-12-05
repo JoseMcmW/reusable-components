@@ -7,7 +7,7 @@ import { randomToken, sha256Hex } from '../../../common/crypto/tokens.js';
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Env } from '../../../config/env.schema.js';
 import { SessionRepository } from '../data/session.repository.js';
-import { TransactionRunner } from '../data/transaction.js';
+import { type Transaction, TransactionRunner } from '../data/transaction.js';
 import { UserRepository } from '../data/user.repository.js';
 import { toPublicUser } from './public-user.js';
 
@@ -40,21 +40,25 @@ export class SessionService extends SessionAuthenticator {
     return this.transactions.run(async (tx) => {
       const current = await this.users.lock(userId, tx);
       if (!current || current.passwordHash !== verifiedPasswordHash) return null;
-
-      const token = randomToken();
-      const now = new Date();
-      await this.sessions.create(
-        {
-          userId,
-          tokenHash: sha256Hex(token),
-          createdAt: now,
-          lastSeenAt: now,
-          expiresAt: new Date(now.getTime() + this.ttlMs),
-        },
-        tx,
-      );
-      return token;
+      return this.open(userId, tx);
     });
+  }
+
+  /** A new session, in a transaction that created the user or holds its lock. Returns its token. */
+  async open(userId: string, tx: Transaction): Promise<string> {
+    const token = randomToken();
+    const now = new Date();
+    await this.sessions.create(
+      {
+        userId,
+        tokenHash: sha256Hex(token),
+        createdAt: now,
+        lastSeenAt: now,
+        expiresAt: new Date(now.getTime() + this.ttlMs),
+      },
+      tx,
+    );
+    return token;
   }
 
   /** Expired sessions (absolute or idle) are deleted when read. */
