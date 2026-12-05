@@ -1,0 +1,41 @@
+import type { ResetPasswordInput } from '@auth-login/contract';
+import { Injectable } from '@nestjs/common';
+import { BackgroundTasks } from '../../../common/background/background-tasks.js';
+import { AuthMailer } from '../../mail/application/auth-mailer.js';
+import { SessionRepository } from '../data/session.repository.js';
+import { UserRepository } from '../data/user.repository.js';
+import { OneTimeTokenService } from './one-time-token.service.js';
+import { PasswordHasher } from './password-hasher.js';
+
+@Injectable()
+export class PasswordResetService {
+  constructor(
+    private readonly users: UserRepository,
+    private readonly sessions: SessionRepository,
+    private readonly tokens: OneTimeTokenService,
+    private readonly hasher: PasswordHasher,
+    private readonly mailer: AuthMailer,
+    private readonly background: BackgroundTasks,
+  ) {}
+
+  /** Same response and timing whether or not the account exists: all the work happens afterwards. */
+  requestReset(email: string): void {
+    this.background.run('password reset request', async () => {
+      const user = await this.users.findByEmail(email);
+      if (!user) return;
+      const token = await this.tokens.issue(user.id, 'password_reset');
+      await this.mailer.sendPasswordReset(user.email, token);
+    });
+  }
+
+  /** Proves control of the mailbox: verifies the email and ends every session and pending token. */
+  async reset({ token, password }: ResetPasswordInput): Promise<void> {
+    const passwordHash = await this.hasher.hash(password);
+    await this.tokens.consume(token, 'password_reset', async (userId, tx) => {
+      await this.users.setPasswordHash(userId, passwordHash, tx);
+      await this.users.markEmailVerified(userId, new Date(), tx);
+      await this.sessions.deleteAllForUser(userId, tx);
+      await this.tokens.invalidateAll(userId, tx);
+    });
+  }
+}

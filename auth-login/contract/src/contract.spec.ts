@@ -11,6 +11,7 @@ import {
   registerSchema,
   resetPasswordSchema,
   tokenSchema,
+  verifyEmailSchema,
 } from './index.js';
 
 const email = 'user@example.com';
@@ -64,6 +65,16 @@ describe('loginSchema', () => {
 
   it('does not alter the password', () => {
     expect(loginSchema.parse({ email, password: '  Secret  ' }).password).toBe('  Secret  ');
+  });
+});
+
+describe('verifyEmailSchema', () => {
+  it('requires a token and a password, without a minimum length policy', () => {
+    expect(verifyEmailSchema.safeParse({ token: 'token', password: 'x' }).success).toBe(true);
+    expect(verifyEmailSchema.safeParse({ token: 'token', password: '' }).success).toBe(false);
+    expect(verifyEmailSchema.safeParse({ token: 'token', password: 'a'.repeat(129) }).success).toBe(false);
+    expect(verifyEmailSchema.safeParse({ token: 'token' }).success).toBe(false);
+    expect(verifyEmailSchema.safeParse({ password: 'x' }).success).toBe(false);
   });
 });
 
