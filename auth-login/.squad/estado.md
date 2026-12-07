@@ -1,5 +1,6 @@
 # Estado
 - Proyecto: componente reusable `auth-login`
+- Versión de la skill: 1
 - Fase actual: terminado. Versión 0.2.0 publicada (tag `auth-login-v0.2.0`); la 0.1.0 salió con el tag `auth-login-v0.1.0` (609495d), T1 a T6 mergeadas (PR #1 a #6)
 - Mejoras: Jose informó el 2026-12-05 que las aplicó a la skill
 - Aprobaciones de PR: por comentario; Jose decidió no crear las GitHub Apps por ahora
