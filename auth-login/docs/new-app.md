@@ -10,7 +10,7 @@ Desde `reusable-components\auth-login`:
 node scripts/rename.mjs mi-app --display-name "Mi App" --mail-from "Mi App <no-reply@mi-app.com>" --out ..\..\mi-app
 ```
 
-`--dry-run` muestra antes qué cambiaría. Solo el nombre es obligatorio.
+Agregá `--dry-run` al mismo comando para ver antes qué cambiaría, sin escribir nada. Solo el nombre es obligatorio (más `--out` o `--in-place`).
 
 Genera en `mi-app\` la app en la raíz, con el nombre nuevo en el proyecto Compose, la base de datos, los paquetes `@mi-app/*`, el remitente, el título, el panel lateral, Swagger, la suite E2E y el workflow de CI. No copia `.env`, dependencias, `.squad/` ni este script. La documentación del componente queda en `docs/component/` y los datos usados, en `component-origin.json`.
 
