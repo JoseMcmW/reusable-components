@@ -7,9 +7,9 @@ React 19, Vite 8, Tailwind 4 y shadcn/ui; NestJS 12 (ESM), Prisma 7 y PostgreSQL
 ## Comandos
 Desde `auth-login/`:
 - Instalar: `npm ci`
-- Desarrollo: `docker compose up -d --build --wait`, luego `docker compose exec api npm run db:migrate -w backend` (copiar antes `.env.example` a `.env`)
+- Desarrollo: `docker compose up -d --build --wait`, luego `docker compose exec api npm run db:migrate -w backend` (copiar antes `.env.example` a `.env`). El administrador inicial, opcional: `docker compose exec api npm run seed:admin -w backend`
 - Lint y typecheck: `npm run lint` y `npm run typecheck`. Typecheck, tests y build necesitan antes `npm run build -w contract`: backend y frontend importan el contrato compilado
-- Tests: `npm test`
+- Tests: `npm test`. Los del backend usan una base real: `DATABASE_URL` con PostgreSQL y las migraciones aplicadas (en Docker, la base `auth_login_test` del README)
 - E2E (Playwright): `npm run test:e2e` (corre en contenedores; tarda unos 10 minutos)
 - Build: `npm run build`
 - Docker: `docker compose up`
