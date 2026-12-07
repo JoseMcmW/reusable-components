@@ -58,7 +58,9 @@ if (rootPackage.name !== COMPONENT) fail(`${source} is not ${COMPONENT} (already
 
 const target = options.out ? resolve(options.out) : source;
 if (options.out) {
-  if (target === source || target.startsWith(source + sep)) fail('--out must be outside the component');
+  // Windows paths are not case sensitive: C:\A and c:\a are the same folder
+  const same = (text) => (process.platform === 'win32' ? text.toLowerCase() : text);
+  if (same(target) === same(source) || same(target).startsWith(same(source + sep))) fail('--out must be outside the component');
   // A folder holding only .git is accepted: it is how a branch is regenerated to bring updates
   if (existsSync(target) && readdirSync(target).some((entry) => entry !== '.git')) fail(`${target} is not empty`);
 } else if (existsSync(join(source, '..', 'CATALOG.md'))) {
@@ -95,7 +97,9 @@ function setBrand(text) {
   for (const [key, value] of [['title', displayName], ['headline', displayName]]) {
     const line = new RegExp(`^(  ${key}: )'[^'\\n]*',`, 'm');
     if (!line.test(result)) fail(`brand.ts has no "${key}" line to replace`);
-    result = result.replace(line, (_, start) => `${start}${JSON.stringify(value)},`);
+    // brand.ts uses single quotes
+    const quoted = `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
+    result = result.replace(line, (_, start) => `${start}${quoted},`);
   }
   return result;
 }
@@ -161,6 +165,9 @@ docker compose exec api npm run db:migrate -w backend
   const folder = [source, join(source, '..')].find((candidate) => existsSync(join(candidate, WORKFLOW)));
   if (folder) {
     const appPath = relative(folder, source).split(sep).join('/');
+    if (appPath !== '' && basename(source) !== name) {
+      console.warn(`Note: the folder is still called ${basename(source)}, so the workflow will point to ${name}/. Rename the folder to ${name} before the first commit.`);
+    }
     plan(join(folder, WORKFLOW), join(folder, '.github', 'workflows', `${name}.yml`), workflow(appPath));
     changes.at(-1).changed = true;
     obsolete.push(join(folder, WORKFLOW));

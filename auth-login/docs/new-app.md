@@ -14,7 +14,7 @@ node scripts/rename.mjs mi-app --display-name "Mi App" --mail-from "Mi App <no-r
 
 Genera en `mi-app\` la app en la raíz, con el nombre nuevo en el proyecto Compose, la base de datos, los paquetes `@mi-app/*`, el remitente, el título, el panel lateral, Swagger, la suite E2E y el workflow de CI. No copia `.env`, dependencias, `.squad/` ni este script. La documentación del componente queda en `docs/component/` y los datos usados, en `component-origin.json`.
 
-Si preferís copiar la carpeta a mano y renombrarla donde quedó: `node <ruta a reusable-components>\auth-login\scripts\rename.mjs mi-app --in-place --source <tu copia>`. Se niega a hacerlo dentro de este repositorio.
+Si preferís copiar la carpeta a mano y renombrarla donde quedó: `node <ruta a reusable-components>\auth-login\scripts\rename.mjs mi-app --in-place --source <tu copia>`. Se niega a hacerlo dentro de este repositorio. Poné antes a la carpeta el nombre de la app (`mi-app`): el workflow de CI apunta a esa carpeta y el script avisa si no coincide.
 
 ## 2. Primer commit y rama `component`
 
