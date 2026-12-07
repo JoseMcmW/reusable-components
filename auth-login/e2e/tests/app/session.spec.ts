@@ -2,17 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
-import {
-  createVerifiedUser,
-  expectSignedInAs,
-  heading,
-  login,
-  logout,
-  newEmail,
-  PASSWORD,
-  submitLogin,
-} from '../../support/app';
+import { button, createVerifiedUser, heading, login, newEmail, PASSWORD, submitLogin } from '../../support/app';
 import { BASE, expect, newPage, nextIp, test, watchConsole } from '../../support/fixtures';
+import { expectSignedInAs, HOME_URL, logout } from '../../support/home';
+import { texts } from '../../support/texts';
 
 test('login: generic errors, cookie attributes, reload, guest-only pages and logout', async ({ page, newContext }) => {
   const email = await createVerifiedUser(page, 'login');
@@ -22,7 +15,7 @@ test('login: generic errors, cookie attributes, reload, guest-only pages and log
   ] as const) {
     await page.goto('/login');
     await submitLogin(page, address, password);
-    await expect(page.getByRole('alert')).toHaveText('Email o contraseña incorrectos.');
+    await expect(page.getByRole('alert')).toHaveText(texts.errors.INVALID_CREDENTIALS);
     await expect(page.getByRole('alert')).toBeFocused();
   }
   await login(page, email);
@@ -38,7 +31,7 @@ test('login: generic errors, cookie attributes, reload, guest-only pages and log
 
   for (const path of ['/login', '/register']) {
     await page.goto(path);
-    await expect(page).toHaveURL(`${BASE}/`);
+    await expect(page).toHaveURL(HOME_URL);
   }
   await logout(page);
   await page.goBack();
@@ -114,10 +107,10 @@ test('an external returnTo ends in the home page', async ({ page, newContext }) 
     await tab.goto(`/login?returnTo=${encodeURIComponent(value)}`);
     await submitLogin(tab, email, PASSWORD);
     await expectSignedInAs(tab, email);
-    expect(tab.url(), value).toBe(`${BASE}/`);
+    expect(tab.url(), value).toBe(HOME_URL);
     // Also for a visitor who already has a session
     await tab.goto(`/login?returnTo=${encodeURIComponent(value)}`);
-    await expect(tab, value).toHaveURL(`${BASE}/`);
+    await expect(tab, value).toHaveURL(HOME_URL);
     expect(foreign, value).toEqual([]);
   }
 });
@@ -126,7 +119,7 @@ test('a double-encoded backslash in returnTo stays on the same origin', async ({
   const email = await createVerifiedUser(page, 'encoded');
   await page.goto(`/login?returnTo=${encodeURIComponent('/%5Cevil.com')}`);
   await submitLogin(page, email, PASSWORD);
-  await expect(heading(page, 'Página no encontrada')).toBeVisible();
+  await expect(heading(page, texts.notFound.title)).toBeVisible();
   expect(new URL(page.url()).origin).toBe(BASE);
 });
 
@@ -146,12 +139,12 @@ test('a deleted CSRF cookie is renewed; rate limit and network errors are report
     await submitLogin(page, email, 'wrong-password-000');
     await answered;
   }
-  await expect(page.getByRole('alert')).toContainText(/Demasiados intentos\. Intentá de nuevo en/);
+  await expect(page.getByRole('alert')).toContainText(texts.errors.RATE_LIMITED);
 
   await page.route('**/api/auth/me', (route) => route.abort());
   await page.goto('/');
-  await expect(page.getByRole('alert')).toContainText('No pudimos conectar');
+  await expect(page.getByRole('alert')).toContainText(texts.errors.NETWORK_ERROR);
   await page.unroute('**/api/auth/me');
-  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await button(page, texts.common.retry).click();
   await expect(page).toHaveURL(/\/login/);
 });

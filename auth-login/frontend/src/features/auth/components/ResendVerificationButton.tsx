@@ -2,7 +2,7 @@ import { errorMessage } from '@/shared/lib/error-messages';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { SubmitButton } from '@/shared/ui/submit-button';
 import { useResendVerification } from '../hooks/account';
-import { resendSuccessMessage } from '../lib/messages';
+import { texts } from '@/shared/content/texts';
 
 /** Resends the verification link to an address that is already known. */
 export function ResendVerificationButton({ email }: { email: string }) {
@@ -11,7 +11,7 @@ export function ResendVerificationButton({ email }: { email: string }) {
   if (resend.isSuccess) {
     return (
       <StatusMessage tone="success" focus>
-        {resendSuccessMessage}
+        {texts.verification.resendSuccess}
       </StatusMessage>
     );
   }
@@ -27,10 +27,10 @@ export function ResendVerificationButton({ email }: { email: string }) {
         type="button"
         variant="outline"
         pending={resend.isPending}
-        pendingLabel="Enviando…"
+        pendingLabel={texts.common.sending}
         onClick={() => resend.mutate({ email })}
       >
-        Reenviar enlace de verificación
+        {texts.verification.resendButton}
       </SubmitButton>
     </div>
   );

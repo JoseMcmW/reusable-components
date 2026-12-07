@@ -2,6 +2,7 @@ import { http as mock, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { apiError, csrfTokenOf } from '@/mocks/handlers';
 import { api, recordRequests, server } from '@/test/server';
+import { texts } from '../content/texts';
 import { ApiError } from './api-error';
 import { errorMessage } from './error-messages';
 import { http } from './http';
@@ -92,7 +93,7 @@ describe('errors', () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ code: 'RATE_LIMITED', retryAfterSeconds: 120 });
-    expect(errorMessage(error)).toBe('Demasiados intentos. Intentá de nuevo en 2 minutos.');
+    expect(errorMessage(error)).toBe(`${texts.errors.RATE_LIMITED} ${texts.retryHint.minutes(2)}`);
   });
 
   it('treats a response outside the contract as an internal error', async () => {

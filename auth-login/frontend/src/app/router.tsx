@@ -1,16 +1,20 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { authPages } from '@/features/auth';
-import { homePages } from '@/features/home';
 import { LoadingState } from '@/shared/ui/loading-state';
 import { GuestOnly } from './layouts/GuestOnly';
 import { ProtectedLayout } from './layouts/ProtectedLayout';
 import { PublicLayout } from './layouts/PublicLayout';
-import { RequireRole } from './layouts/RequireRole';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RouteErrorPage } from './pages/RouteErrorPage';
+import { privatePages } from './private-pages';
 import { paths } from './routes';
 
-export const routes: RouteObject[] = [
+/** The backend and older links use "/": it has to lead somewhere when the home page lives elsewhere. */
+const rootRedirect: RouteObject[] =
+  paths.home === '/' ? [] : [{ path: '/', element: <Navigate to={paths.home} replace /> }];
+
+/** The tests pass their own private pages, so that they do not depend on the ones of the application. */
+export const createRoutes = (pages: RouteObject[] = privatePages): RouteObject[] => [
   {
     ErrorBoundary: RouteErrorPage,
     HydrateFallback: () => <LoadingState fullScreen />,
@@ -31,18 +35,9 @@ export const routes: RouteObject[] = [
           { path: '*', Component: NotFoundPage },
         ],
       },
-      {
-        Component: ProtectedLayout,
-        children: [
-          { path: paths.home, lazy: homePages.home },
-          {
-            element: <RequireRole role="admin" />,
-            children: [{ path: paths.admin, lazy: homePages.admin }],
-          },
-        ],
-      },
+      { Component: ProtectedLayout, children: [...rootRedirect, ...pages] },
     ],
   },
 ];
 
-export const createAppRouter = () => createBrowserRouter(routes);
+export const createAppRouter = () => createBrowserRouter(createRoutes());

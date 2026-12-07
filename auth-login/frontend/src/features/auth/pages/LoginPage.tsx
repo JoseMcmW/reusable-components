@@ -13,6 +13,7 @@ import { useContractForm } from '../hooks/useContractForm';
 import { oauthErrorMessage } from '../lib/oauth-errors';
 import { safeReturnTo } from '../lib/return-to';
 import { loginSchema } from '../schemas';
+import { texts } from '@/shared/content/texts';
 
 export function LoginPage() {
   const [searchParams] = useSearchParams();
@@ -27,7 +28,7 @@ export function LoginPage() {
 
   return (
     <>
-      <PageHeading title="Iniciar sesión" description="Entrá con tu cuenta." />
+      <PageHeading title={texts.login.title} description={texts.login.description} />
       {oauthError && <StatusMessage tone="error">{oauthError}</StatusMessage>}
       <FormError error={login.error} />
       {unverifiedEmail && <ResendVerificationButton key={unverifiedEmail} email={unverifiedEmail} />}
@@ -38,15 +39,15 @@ export function LoginPage() {
         onSubmit={handleSubmit((values) => login.mutate(values, { onError: showFieldErrors }))}
       >
         <FormField
-          label="Email"
+          label={texts.fields.email}
           type="email"
           autoComplete="username"
-          placeholder="vos@ejemplo.com"
+          placeholder={texts.fields.emailPlaceholder}
           error={formState.errors.email?.message}
           {...register('email')}
         />
         <FormField
-          label="Contraseña"
+          label={texts.fields.password}
           type="password"
           autoComplete="current-password"
           error={formState.errors.password?.message}
@@ -54,14 +55,14 @@ export function LoginPage() {
         />
         <div className="flex flex-wrap justify-between gap-2">
           <Link className="text-link" to={paths.forgotPassword}>
-            ¿Olvidaste tu contraseña?
+            {texts.login.forgotPassword}
           </Link>
           <Link className="text-link" to={paths.register}>
-            Crear cuenta
+            {texts.login.createAccount}
           </Link>
         </div>
-        <SubmitButton pending={login.isPending} pendingLabel="Entrando…">
-          Entrar
+        <SubmitButton pending={login.isPending} pendingLabel={texts.login.submitting}>
+          {texts.login.submit}
         </SubmitButton>
       </form>
     </>

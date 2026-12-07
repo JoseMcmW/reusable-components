@@ -6,6 +6,9 @@
 !backend/package.json
 !frontend/package.json
 !e2e
+!frontend/src/shared/content
+!frontend/src/app/routes.ts
+!backend/src/modules/mail/templates/texts.ts
 e2e/node_modules
 e2e/playwright-report
 e2e/test-results

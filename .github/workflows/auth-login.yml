@@ -123,6 +123,24 @@ jobs:
         if: steps.workspaces.outputs.found == 'true'
         run: npm run build
 
+      # component-only:start
+      # The rename script must keep producing a working application
+      - name: Create an app with the rename script and check it
+        run: |
+          node scripts/rename.mjs demo-app --out /tmp/demo-app
+          cd /tmp/demo-app
+          if grep -rIlE "auth-login|auth_login" --exclude-dir=docs --exclude=README.md --exclude=component-origin.json .; then
+            echo "::error::the old name is still there"
+            exit 1
+          fi
+          npm ci
+          npm run build -w contract
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+      # component-only:end
+
   docker:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

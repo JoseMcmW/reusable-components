@@ -3,7 +3,21 @@ import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { msw } from 'msw/vite';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { brand } from './src/shared/content/brand.ts';
+import { texts } from './src/shared/content/texts.ts';
+
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+
+/** Fills the placeholders of index.html with the content files. */
+const content = (): Plugin => ({
+  name: 'app-content',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) =>
+      html.replace('%APP_LANG%', () => escapeHtml(texts.lang)).replace('%APP_TITLE%', () => escapeHtml(brand.title)),
+  },
+});
 
 export default defineConfig(({ mode }) => {
   // The single .env of the component lives in the workspace root (auth-login/)
@@ -12,7 +26,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     // "mock" mode (npm run dev:mock) answers /api in the browser, without a backend
-    plugins: [react(), tailwindcss(), ...(mode === 'mock' ? [msw()] : [])],
+    plugins: [content(), react(), tailwindcss(), ...(mode === 'mock' ? [msw()] : [])],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },

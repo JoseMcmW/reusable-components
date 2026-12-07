@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { paths } from '@/app/routes';
 import { safeReturnTo } from './return-to';
 
 describe('safeReturnTo', () => {
@@ -21,6 +22,6 @@ describe('safeReturnTo', () => {
     '/login',
     '/login?returnTo=/admin',
   ])('replaces %j with the home page', (value) => {
-    expect(safeReturnTo(value)).toBe('/');
+    expect(safeReturnTo(value)).toBe(paths.home);
   });
 });

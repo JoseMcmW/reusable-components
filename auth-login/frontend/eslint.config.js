@@ -21,6 +21,8 @@ export default defineConfig(
     extends: [reactHooks.configs.flat.recommended],
     languageOptions: { globals: globals.browser },
   },
+  // Served as is: a classic script that runs before the application
+  { files: ['public/**/*.js'], languageOptions: { globals: globals.browser } },
   {
     files: ['src/**/*.tsx'],
     ignores: ['src/shared/ui/**', 'src/test/**', '**/*.test.tsx'],

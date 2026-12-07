@@ -33,5 +33,10 @@
 | 2026-12-04 | Contrato v3: Google vincula automáticamente a una cuenta verificada solo si es autoritativo para el email (`@gmail.com` o `hd` del mismo dominio) | Quien ya no controla la dirección no debe entrar a la cuenta | Jose |
 | 2026-12-04 | Contrato v3: el rate limit de los endpoints de Google redirige al login con `google_rate_limited` | Evita mostrar JSON crudo en el navegador | Jose |
 | 2026-12-05 | Reviewer y QA aprueban por comentario; no se crean GitHub Apps por ahora | Los comentarios alcanzan | Jose |
+| 2026-12-05 | 0.2.0: páginas con sesión en `app/private-pages.tsx`, `LogoutButton`, pruebas de acceso con páginas de reemplazo y `e2e/support/home.ts` como único punto de los E2E | Reemplazar la pantalla de inicio rompía las pruebas al copiar el componente | Jose (plan) |
+| 2026-12-05 | 0.2.0: textos en un archivo tipado por capa, sin librería de traducción; se mantiene el voseo; las pruebas leen esos archivos | Cambiar tono o idioma sin tocar componentes | Jose (plan) |
+| 2026-12-05 | 0.2.0: tema claro y oscuro con `light-dark()`, preferencia del sistema y elección en `localStorage`; acento ámbar oscuro en claro | Contraste AA con los mismos tokens | Jose (plan) |
+| 2026-12-07 | 0.2.0: la elección de tema queda en `localStorage` (clave `theme`) y no se borra al cerrar sesión | Es una preferencia del dispositivo, sin datos de usuario; una cookie viajaría al servidor sin que lo use. Si el tema debe seguir a la cuenta, guardarlo en el perfil | Jose |
+| 2026-12-05 | 0.2.0: `scripts/rename.mjs` y actualización de copias mediante la rama `component` | Traer correcciones con un merge de git | Jose (plan) |
 
 ## Aprendizajes
