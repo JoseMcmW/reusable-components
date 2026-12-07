@@ -23,18 +23,26 @@ function fail(message) {
   process.exit(1);
 }
 
-const { values: options, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    out: { type: 'string' },
-    'in-place': { type: 'boolean', default: false },
-    'display-name': { type: 'string' },
-    'mail-from': { type: 'string' },
-    scope: { type: 'string' },
-    source: { type: 'string' },
-    'dry-run': { type: 'boolean', default: false },
-  },
-});
+function readArguments() {
+  try {
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        out: { type: 'string' },
+        'in-place': { type: 'boolean', default: false },
+        'display-name': { type: 'string' },
+        'mail-from': { type: 'string' },
+        scope: { type: 'string' },
+        source: { type: 'string' },
+        'dry-run': { type: 'boolean', default: false },
+      },
+    });
+  } catch (error) {
+    return fail(error.message);
+  }
+}
+
+const { values: options, positionals } = readArguments();
 
 const [name, ...extra] = positionals;
 if (!name || extra.length) fail('give exactly one name, for example: node scripts/rename.mjs my-app --out ../my-app');
@@ -165,8 +173,9 @@ docker compose exec api npm run db:migrate -w backend
   const folder = [source, join(source, '..')].find((candidate) => existsSync(join(candidate, WORKFLOW)));
   if (folder) {
     const appPath = relative(folder, source).split(sep).join('/');
-    if (appPath !== '' && basename(source) !== name) {
-      console.warn(`Note: the folder is still called ${basename(source)}, so the workflow will point to ${name}/. Rename the folder to ${name} before the first commit.`);
+    // The workflow points to the folder with the new name: a folder still called like the component would not match
+    if (appPath !== '' && basename(source) === COMPONENT) {
+      console.warn(`Note: the folder is still called ${COMPONENT}, but the workflow will point to ${name}/. Rename the folder to ${name} before the first commit.`);
     }
     plan(join(folder, WORKFLOW), join(folder, '.github', 'workflows', `${name}.yml`), workflow(appPath));
     changes.at(-1).changed = true;
