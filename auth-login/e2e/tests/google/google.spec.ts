@@ -2,10 +2,9 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import {
   createVerifiedUser,
-  field,
+  emailField,
   googleButton,
   login,
-  logout,
   newEmail,
   PASSWORD,
   register,
@@ -13,8 +12,9 @@ import {
   submitVerification,
 } from '../../support/app';
 import { BASE, expect, newPage, test } from '../../support/fixtures';
-import { googleMessages } from '../../support/google-messages';
 import { emailLink, subjects } from '../../support/mail';
+import { expectSignedInAs, HOME_URL, logout } from '../../support/home';
+import { texts } from '../../support/texts';
 
 const FAKE = process.env.FAKE_GOOGLE_URL ?? 'http://fake-google:9090';
 /** Outside Gmail and without `hd`, Google is not authoritative for an address. */
@@ -58,9 +58,9 @@ async function currentUser(page: Page) {
 
 const sessionOf = async (context: BrowserContext) => (await context.cookies()).find((c) => c.name === 'sid')?.value;
 
-async function expectRejected(page: Page, code: keyof typeof googleMessages) {
+async function expectRejected(page: Page, code: keyof typeof texts.google.errors) {
   await expect(page).toHaveURL(`${BASE}/login?error=${code}`);
-  await expect(page.getByText(googleMessages[code])).toBeVisible();
+  await expect(page.getByText(texts.google.errors[code])).toBeVisible();
   expect(await sessionOf(page.context())).toBeUndefined();
   expect(await currentUser(page)).toBe(401);
 }
@@ -86,7 +86,7 @@ test('a new identity creates the account, honors returnTo and cannot be replayed
   const previous = await sessionOf(page.context());
   await actAs({ sub, email: newEmail('google-changed', 'gmail.com'), email_verified: false });
   await page.goto('/api/auth/google?returnTo=%2F');
-  await expect(page.getByText(`Sesión iniciada como ${email}`)).toBeVisible();
+  await expectSignedInAs(page, email);
   expect(await currentUser(page)).toEqual(user);
   expect(await sessionOf(page.context())).not.toBe(previous);
   const stale = await page.request.get('/api/auth/me', { headers: { cookie: `sid=${previous}` } });
@@ -116,7 +116,7 @@ test('a verified Gmail account is linked and keeps its password', async ({ newCo
   const email = await createVerifiedUser(await newPage(newContext), 'google-link', 'gmail.com');
   const page = await newPage(newContext);
   await signInWithGoogle(page, { sub: newSubject(), email, email_verified: true });
-  await expect(page).toHaveURL(`${BASE}/`);
+  await expect(page).toHaveURL(HOME_URL);
   expect(await currentUser(page)).toMatchObject({ email, hasPassword: true });
   await login(await newPage(newContext), email);
 });
@@ -133,7 +133,7 @@ test('a verified account of another domain is linked only with the matching hd',
   await login(owner, email);
   const linked = await newPage(newContext);
   await signInWithGoogle(linked, { sub, email, email_verified: true, hd: COMPANY.toUpperCase() });
-  await expect(linked).toHaveURL(`${BASE}/`);
+  await expect(linked).toHaveURL(HOME_URL);
   expect(await currentUser(linked)).toMatchObject({ email, hasPassword: true });
   // Linking a verified account keeps its sessions
   expect(await currentUser(owner)).toMatchObject({ email });
@@ -147,14 +147,14 @@ test('an unverified account is taken over: password and pending link stop workin
 
   const owner = await newPage(newContext);
   await signInWithGoogle(owner, { sub: newSubject(), email, email_verified: true });
-  await expect(owner).toHaveURL(`${BASE}/`);
+  await expect(owner).toHaveURL(HOME_URL);
   expect(await currentUser(owner)).toMatchObject({ email, emailVerified: true, hasPassword: false });
 
   await attacker.goto('/login');
   await submitLogin(attacker, email, PASSWORD);
-  await expect(attacker.getByRole('alert')).toHaveText('Email o contraseña incorrectos.');
+  await expect(attacker.getByRole('alert')).toHaveText(texts.errors.INVALID_CREDENTIALS);
   await submitVerification(attacker, pending);
-  await expect(attacker.getByText('El enlace no es válido o ya venció. Pedí uno nuevo.')).toBeVisible();
+  await expect(attacker.getByText(texts.verification.invalidLink)).toBeVisible();
 });
 
 test('an unverified Google email does not touch a pending local account', async ({ newContext }) => {
@@ -164,8 +164,8 @@ test('an unverified Google email does not touch a pending local account', async 
   await signInWithGoogle(page, { sub: newSubject(), email, email_verified: false });
   await expectRejected(page, 'google_email_not_verified');
   await submitLogin(page, email, PASSWORD);
-  await expect(field(page, 'Email')).toBeVisible();
-  await expect(page.getByRole('alert')).toContainText('Todavía no verificaste');
+  await expect(emailField(page)).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText(texts.errors.EMAIL_NOT_VERIFIED);
 });
 
 for (const tamper of ['nonce', 'key', 'aud', 'iss', 'exp'] as const) {
@@ -185,7 +185,7 @@ test('an external returnTo ends in the home page', async ({ page }) => {
   for (const value of ['https://evil.com', '//evil.com', '/\\evil.com']) {
     await actAs(identity);
     await page.goto(`/api/auth/google?returnTo=${encodeURIComponent(value)}`);
-    await expect(page, value).toHaveURL(`${BASE}/`);
+    await expect(page, value).toHaveURL(HOME_URL);
     expect(await currentUser(page), value).toMatchObject({ email: identity.email });
   }
 });
@@ -200,7 +200,7 @@ test('the rate limit of the Google endpoints leads back to the login', async ({ 
   expect(response.status()).toBe(302);
   expect(Number(response.headers()['retry-after'])).toBeGreaterThan(0);
   await expect(page).toHaveURL(`${BASE}/login?error=google_rate_limited`);
-  await expect(page.getByText(googleMessages.google_rate_limited)).toBeVisible();
+  await expect(page.getByText(texts.google.errors.google_rate_limited)).toBeVisible();
 
   const callback = await newPage(newContext);
   for (let i = 0; i < 20; i++) await callback.request.get('/api/auth/google/callback', { maxRedirects: 0 });

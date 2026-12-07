@@ -11,8 +11,8 @@ import { LoginLink } from '../components/LoginLink';
 import { useResendVerification, useVerifyEmail } from '../hooks/account';
 import { useContractForm } from '../hooks/useContractForm';
 import { useLinkToken } from '../hooks/useLinkToken';
-import { resendSuccessMessage } from '../lib/messages';
 import { verifyEmailSchema } from '../schemas';
+import { texts } from '@/shared/content/texts';
 
 export function VerifyEmailPage() {
   const token = useLinkToken();
@@ -37,9 +37,9 @@ export function VerifyEmailPage() {
       return (
         <>
           <StatusMessage tone="success" focus>
-            Tu email quedó verificado. Ya podés iniciar sesión.
+            {texts.verification.success}
           </StatusMessage>
-          <LoginLink>Iniciar sesión</LoginLink>
+          <LoginLink>{texts.links.signIn}</LoginLink>
         </>
       );
     }
@@ -52,15 +52,15 @@ export function VerifyEmailPage() {
           onSubmit={handleSubmit((values) => verification.mutate(values, { onError: showFieldErrors }))}
         >
           <FormField
-            label="Contraseña"
+            label={texts.fields.password}
             type="password"
             autoComplete="current-password"
-            hint="La que elegiste al crear la cuenta."
+            hint={texts.verification.passwordHint}
             error={formState.errors.password?.message}
             {...register('password')}
           />
-          <SubmitButton pending={verification.isPending} pendingLabel="Verificando…">
-            Verificar email
+          <SubmitButton pending={verification.isPending} pendingLabel={texts.verification.submitting}>
+            {texts.verification.submit}
           </SubmitButton>
         </form>
         <LoginLink />
@@ -70,7 +70,7 @@ export function VerifyEmailPage() {
 
   return (
     <>
-      <PageHeading title="Verificar email" />
+      <PageHeading title={texts.verification.title} />
       {content()}
     </>
   );
@@ -80,13 +80,13 @@ function WrongPassword() {
   return (
     <>
       <StatusMessage tone="error" focus>
-        La contraseña no coincide con la de esta cuenta.
+        {texts.verification.wrongPassword}
       </StatusMessage>
       <p className="text-sm text-muted-foreground">
-        Si no la reconocés, redefinila: al guardar la nueva, tu email también queda verificado.
+        {texts.verification.wrongPasswordHelp}
       </p>
       <Link className="text-link justify-self-start" to={paths.forgotPassword}>
-        Recuperar contraseña
+        {texts.verification.recoverPassword}
       </Link>
     </>
   );
@@ -97,8 +97,8 @@ function InvalidLink() {
 
   return (
     <>
-      <StatusMessage tone="error">El enlace no es válido o ya venció. Pedí uno nuevo.</StatusMessage>
-      <EmailRequestForm request={resend} submitLabel="Reenviar enlace" successMessage={resendSuccessMessage} />
+      <StatusMessage tone="error">{texts.verification.invalidLink}</StatusMessage>
+      <EmailRequestForm request={resend} submitLabel={texts.verification.requestLink} successMessage={texts.verification.resendSuccess} />
       <LoginLink />
     </>
   );

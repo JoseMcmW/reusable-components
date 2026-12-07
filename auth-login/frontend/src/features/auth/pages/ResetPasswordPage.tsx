@@ -11,6 +11,7 @@ import { useResetPassword } from '../hooks/account';
 import { useContractForm } from '../hooks/useContractForm';
 import { useLinkToken } from '../hooks/useLinkToken';
 import { passwordHint, resetPasswordSchema } from '../schemas';
+import { texts } from '@/shared/content/texts';
 
 export function ResetPasswordPage() {
   const token = useLinkToken();
@@ -26,12 +27,12 @@ export function ResetPasswordPage() {
   if (isBadLink) {
     return (
       <>
-        <PageHeading title="Nueva contraseña" />
+        <PageHeading title={texts.reset.title} />
         <StatusMessage tone="error" focus>
-          El enlace no es válido o ya venció.
+          {texts.reset.invalidLink}
         </StatusMessage>
         <Link className="text-link justify-self-start" to={paths.forgotPassword}>
-          Pedir un enlace nuevo
+          {texts.reset.requestNewLink}
         </Link>
         <LoginLink />
       </>
@@ -41,18 +42,18 @@ export function ResetPasswordPage() {
   if (reset.isSuccess) {
     return (
       <>
-        <PageHeading title="Contraseña actualizada" />
+        <PageHeading title={texts.reset.doneTitle} />
         <StatusMessage tone="success" focus>
-          Cerramos tus sesiones activas. Entrá con la contraseña nueva.
+          {texts.reset.done}
         </StatusMessage>
-        <LoginLink>Iniciar sesión</LoginLink>
+        <LoginLink>{texts.links.signIn}</LoginLink>
       </>
     );
   }
 
   return (
     <>
-      <PageHeading title="Nueva contraseña" description="Elegí la contraseña con la que vas a entrar." />
+      <PageHeading title={texts.reset.title} description={texts.reset.description} />
       <FormError error={reset.error} />
       <form
         noValidate
@@ -60,15 +61,15 @@ export function ResetPasswordPage() {
         onSubmit={handleSubmit((values) => reset.mutate(values, { onError: showFieldErrors }))}
       >
         <FormField
-          label="Contraseña nueva"
+          label={texts.fields.newPassword}
           type="password"
           autoComplete="new-password"
           hint={passwordHint}
           error={formState.errors.password?.message}
           {...register('password')}
         />
-        <SubmitButton pending={reset.isPending} pendingLabel="Guardando…">
-          Guardar contraseña
+        <SubmitButton pending={reset.isPending} pendingLabel={texts.reset.submitting}>
+          {texts.reset.submit}
         </SubmitButton>
       </form>
       <LoginLink />

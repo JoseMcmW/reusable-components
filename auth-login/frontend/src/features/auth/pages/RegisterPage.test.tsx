@@ -4,12 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { apiError } from '@/mocks/handlers';
 import { renderApp } from '@/test/render-app';
 import { recordRequests, server } from '@/test/server';
+import { texts } from '@/shared/content/texts';
 
 async function submit(address: string, password: string) {
   const app = renderApp('/register');
-  await app.user.type(await screen.findByLabelText('Email'), address);
-  await app.user.type(screen.getByLabelText('Contraseña'), password);
-  await app.user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+  await app.user.type(await screen.findByLabelText(texts.fields.email), address);
+  await app.user.type(screen.getByLabelText(texts.fields.password), password);
+  await app.user.click(screen.getByRole('button', { name: texts.register.submit }));
   return app;
 }
 
@@ -19,7 +20,7 @@ describe('RegisterPage', () => {
 
     await submit('new@example.com', 'a'.repeat(12));
 
-    expect(await screen.findByRole('heading', { name: 'Revisá tu email' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: texts.register.sentTitle })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('new@example.com');
     expect(screen.getByRole('status')).toHaveFocus();
     expect(requests.find(({ call }) => call === 'POST /api/auth/register')?.body).toEqual({
@@ -33,16 +34,16 @@ describe('RegisterPage', () => {
 
     await submit('new@example.com', 'a'.repeat(11));
 
-    expect(await screen.findByText('La contraseña debe tener al menos 12 caracteres.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Contraseña')).toHaveFocus();
+    expect(await screen.findByText(texts.validation.passwordTooShort(12))).toBeInTheDocument();
+    expect(screen.getByLabelText(texts.fields.password)).toHaveFocus();
     expect(requests.filter(({ call }) => call.startsWith('POST'))).toEqual([]);
   });
 
   it('rejects an invalid email and a too long password', async () => {
     await submit('not-an-email', 'a'.repeat(129));
 
-    expect(await screen.findByText('Ingresá un email válido.')).toBeInTheDocument();
-    expect(screen.getByText('La contraseña no puede superar los 128 caracteres.')).toBeInTheDocument();
+    expect(await screen.findByText(texts.validation.emailInvalid)).toBeInTheDocument();
+    expect(screen.getByText(texts.validation.passwordTooLong(128))).toBeInTheDocument();
   });
 
   it('keeps the form when the server fails', async () => {
@@ -50,7 +51,7 @@ describe('RegisterPage', () => {
 
     await submit('new@example.com', 'a'.repeat(12));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Ocurrió un error inesperado.');
-    expect(screen.getByLabelText('Email')).toHaveValue('new@example.com');
+    expect(await screen.findByRole('alert')).toHaveTextContent(texts.errors.INTERNAL_ERROR);
+    expect(screen.getByLabelText(texts.fields.email)).toHaveValue('new@example.com');
   });
 });

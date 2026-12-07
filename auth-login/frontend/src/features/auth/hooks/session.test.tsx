@@ -6,22 +6,26 @@ import { mockUser } from '@/mocks/handlers';
 import { http } from '@/shared/lib/http';
 import { renderApp } from '@/test/render-app';
 import { api, recordRequests } from '@/test/server';
+import { paths } from '@/app/routes';
+import { loginPath } from '@/features/auth/lib/return-to';
+import { texts } from '@/shared/content/texts';
+import { findAdminConfirmed } from '@/test/pages';
 
 const privateKey = ['private', 'data'];
 const seed = (client: QueryClient) => client.setQueryData(privateKey, 'data of the previous user');
 
 async function signedIn() {
   api.user = mockUser('first@example.com');
-  const app = renderApp('/');
+  const app = renderApp(paths.home);
   await waitFor(() => expect(app.client.getQueryData(['auth', 'me'])).toEqual(api.user));
   seed(app.client);
   return app;
 }
 
 async function signIn(user: UserEvent, email: string) {
-  await user.type(await screen.findByLabelText('Email'), email);
-  await user.type(screen.getByLabelText('Contraseña'), 'my-secret-password');
-  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  await user.type(await screen.findByLabelText(texts.fields.email), email);
+  await user.type(screen.getByLabelText(texts.fields.password), 'my-secret-password');
+  await user.click(screen.getByRole('button', { name: texts.login.submit }));
 }
 
 describe('private data across sessions', () => {
@@ -33,10 +37,10 @@ describe('private data across sessions', () => {
       client.fetchQuery({ queryKey: ['private', 'other'], queryFn: () => http.get('/admin/ping') }).catch(() => {}),
     );
 
-    await waitFor(() => expect(location()).toBe('/login?returnTo=%2F'));
+    await waitFor(() => expect(location()).toBe(loginPath(paths.home)));
     expect(client.getQueryData(privateKey)).toBeUndefined();
     await signIn(user, 'second@example.com');
-    await waitFor(() => expect(location()).toBe('/'));
+    await waitFor(() => expect(location()).toBe(paths.home));
     expect(client.getQueryData(privateKey)).toBeUndefined();
   });
 
@@ -46,7 +50,7 @@ describe('private data across sessions', () => {
 
     await act(() => client.refetchQueries({ queryKey: ['auth', 'me'] }));
 
-    await waitFor(() => expect(location()).toBe('/login?returnTo=%2F'));
+    await waitFor(() => expect(location()).toBe(loginPath(paths.home)));
     expect(client.getQueryData(privateKey)).toBeUndefined();
   });
 
@@ -64,14 +68,14 @@ describe('private data across sessions', () => {
     const requests = recordRequests();
     const pings = () => requests.filter(({ call }) => call === 'GET /api/admin/ping');
     const { client } = renderApp('/admin');
-    await screen.findByText('La API confirmó tu acceso de administrador.');
+    await findAdminConfirmed();
     expect(pings()).toHaveLength(1);
     api.user = { ...mockUser('other-admin@example.com', 'admin'), id: '0190a000-0000-7000-8000-000000000002' };
 
     await act(() => client.refetchQueries({ queryKey: ['auth', 'me'] }));
 
     await waitFor(() => expect(pings()).toHaveLength(2));
-    expect(await screen.findByText('La API confirmó tu acceso de administrador.')).toBeInTheDocument();
+    expect(await findAdminConfirmed()).toBeInTheDocument();
   });
 
   it('is removed by a password reset', async () => {
@@ -79,21 +83,21 @@ describe('private data across sessions', () => {
     const { client, user } = renderApp('/reset-password?token=valid-token');
     seed(client);
 
-    await user.type(await screen.findByLabelText('Contraseña nueva'), 'a'.repeat(12));
-    await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+    await user.type(await screen.findByLabelText(texts.fields.newPassword), 'a'.repeat(12));
+    await user.click(screen.getByRole('button', { name: texts.reset.submit }));
 
-    await screen.findByRole('heading', { name: 'Contraseña actualizada' });
+    await screen.findByRole('heading', { name: texts.reset.doneTitle });
     await waitFor(() => expect(client.getQueryData(privateKey)).toBeUndefined());
   });
 
   it('is removed before a new user signs in', async () => {
     const { client, user, location } = renderApp('/login');
-    await screen.findByLabelText('Email');
+    await screen.findByLabelText(texts.fields.email);
     seed(client);
 
     await signIn(user, 'second@example.com');
 
-    await waitFor(() => expect(location()).toBe('/'));
+    await waitFor(() => expect(location()).toBe(paths.home));
     expect(client.getQueryData(privateKey)).toBeUndefined();
   });
 });

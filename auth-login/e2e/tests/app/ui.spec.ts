@@ -1,32 +1,37 @@
 import type { Locator, Page } from '@playwright/test';
 import {
   ADMINS,
-  expectAdminConfirmed,
-  expectSignedInAs,
+  button,
+  emailField,
   field,
   googleButton,
+  link,
   login,
   newEmail,
+  passwordField,
   register,
 } from '../../support/app';
+import { expectAdminConfirmed, expectSignedInAs } from '../../support/home';
 import { expect, test } from '../../support/fixtures';
+import { paths, texts } from '../../support/texts';
 
 const { first } = ADMINS;
 
 const showGoogle = (page: Page) =>
   page.route('**/api/auth/config', (route) => route.fulfill({ json: { googleEnabled: true } }));
 
-test('everything works with the keyboard and focus is visible', async ({ page }) => {
+test('the access pages work with the keyboard and focus is visible', async ({ page }) => {
   await showGoogle(page);
-  await page.goto('/login');
+  await page.goto(paths.login);
   await expect(googleButton(page)).toBeVisible();
   const order = [
     googleButton(page),
-    field(page, 'Email'),
-    field(page, 'Contraseña'),
-    page.getByRole('link', { name: '¿Olvidaste tu contraseña?' }),
-    page.getByRole('link', { name: 'Crear cuenta' }),
-    page.getByRole('button', { name: 'Entrar' }),
+    emailField(page),
+    passwordField(page),
+    link(page, texts.login.forgotPassword),
+    link(page, texts.login.createAccount),
+    button(page, texts.login.submit),
+    field(page, texts.theme.label),
   ];
   for (const element of order) {
     await page.keyboard.press('Tab');
@@ -35,26 +40,14 @@ test('everything works with the keyboard and focus is visible', async ({ page })
     await expect(element).toHaveCSS('outline-width', '2px');
   }
   // Submitting the empty form focuses the first error
+  await button(page, texts.login.submit).focus();
   await page.keyboard.press('Enter');
-  await expect(field(page, 'Email')).toBeFocused();
+  await expect(emailField(page)).toBeFocused();
   await page.keyboard.type(first.email);
   await page.keyboard.press('Tab');
   await page.keyboard.type(first.password);
   await page.keyboard.press('Enter');
   await expectSignedInAs(page, first.email);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Panel de administración' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expectAdminConfirmed(page);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Volver al inicio' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expectSignedInAs(page, first.email);
-  await page.getByRole('link', { name: 'Panel de administración' }).focus();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Salir' })).toBeFocused();
-  await page.keyboard.press('Space');
-  await expect(page).toHaveURL(/\/login/);
 });
 
 /** Contrast of the border against the backdrop and of the text against the own fill. */
@@ -92,21 +85,56 @@ function contrast(locator: Locator) {
   });
 }
 
-test('fields and secondary buttons meet the contrast minimums', async ({ page }) => {
-  await showGoogle(page);
-  const check = async (name: string, locator: Locator) => {
-    await expect(locator).toBeVisible();
-    await page.mouse.move(0, 0);
-    const ratios = await contrast(locator);
-    expect.soft(ratios.border, `${name} border`).toBeGreaterThanOrEqual(3);
-    expect.soft(ratios.text, `${name} text`).toBeGreaterThanOrEqual(4.5);
-  };
-  await page.goto('/login');
-  await check('email field', field(page, 'Email'));
-  await check('password field', field(page, 'Contraseña'));
-  await check('Google button', googleButton(page));
-  await register(page, newEmail('contrast'));
-  await check('resend button', page.getByRole('button', { name: 'Reenviar enlace de verificación' }));
+for (const theme of ['light', 'dark'] as const) {
+  test(`fields and buttons meet the contrast minimums in the ${theme} theme`, async ({ page }) => {
+    await showGoogle(page);
+    // Starts from the opposite system preference: the choice must win over it
+    await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' });
+    const check = async (name: string, locator: Locator) => {
+      await expect(locator).toBeVisible();
+      await page.mouse.move(0, 0);
+      // Colors transition when the theme or the hover state changes: measure once they settled
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const ratios = await contrast(locator);
+      expect.soft(ratios.border, `${name} border`).toBeGreaterThanOrEqual(3);
+      expect.soft(ratios.text, `${name} text`).toBeGreaterThanOrEqual(4.5);
+    };
+    await page.goto(paths.login);
+    await field(page, texts.theme.label).selectOption(theme);
+    await check('email field', emailField(page));
+    await check('password field', passwordField(page));
+    await check('Google button', googleButton(page));
+    await check('theme selector', field(page, texts.theme.label));
+    const textRatio = async (locator: Locator) => {
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      return (await contrast(locator)).text;
+    };
+    expect.soft(await textRatio(button(page, texts.login.submit)), 'submit button text').toBeGreaterThanOrEqual(4.5);
+    expect.soft(await textRatio(link(page, texts.login.createAccount)), 'link text').toBeGreaterThanOrEqual(4.5);
+    expect.soft(await textRatio(page.getByText(texts.login.description)), 'secondary text').toBeGreaterThanOrEqual(4.5);
+    await register(page, newEmail(`contrast-${theme}`));
+    await check('resend button', button(page, texts.verification.resendButton));
+  });
+}
+
+test('the theme follows the system until one is chosen, and the choice is remembered', async ({ page }) => {
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(paths.login);
+  const light = await background();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const dark = await background();
+  expect(dark).not.toBe(light);
+
+  await field(page, texts.theme.label).selectOption('light');
+  expect(await background()).toBe(light);
+  await page.reload();
+  await expect(field(page, texts.theme.label)).toHaveValue('light');
+  expect(await background()).toBe(light);
+
+  await field(page, texts.theme.label).selectOption('system');
+  expect(await background()).toBe(dark);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
 });
 
 async function expectNoHorizontalScroll(page: Page, name: string) {
@@ -124,12 +152,12 @@ const viewports = [
   [1280, 800],
 ] as const;
 const publicPaths = [
-  '/login',
-  '/register',
-  '/verify-email',
-  '/forgot-password',
-  '/reset-password',
-  `/reset-password?token=${'a'.repeat(43)}`,
+  paths.login,
+  paths.register,
+  paths.verifyEmail,
+  paths.forgotPassword,
+  paths.resetPassword,
+  `${paths.resetPassword}?token=${'a'.repeat(43)}`,
   '/nothing',
 ];
 
@@ -148,7 +176,7 @@ for (const [width, height] of viewports) {
     await login(page, first.email, first.password);
     await expectSignedInAs(page, first.email);
     await expectNoHorizontalScroll(page, 'home');
-    await page.goto('/admin');
+    await page.goto(paths.admin);
     await expectAdminConfirmed(page);
     await expectNoHorizontalScroll(page, 'admin');
   });

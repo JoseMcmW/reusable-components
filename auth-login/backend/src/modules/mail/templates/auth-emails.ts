@@ -1,6 +1,7 @@
 import type { MailMessage } from '../application/mail.port.js';
+import { mailTexts } from './texts.js';
 
-/** Copy of the account emails: edit it here when reusing the component. */
+/** Layout of the account emails; their texts are in texts.ts. */
 type Content = Omit<MailMessage, 'to'>;
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
@@ -17,26 +18,17 @@ function layout(subject: string, intro: string, action: { label: string; url: st
   };
 }
 
-export const verificationEmail = (url: string): Content =>
-  layout(
-    'Verificá tu email',
-    'Para activar tu cuenta, confirmá tu dirección de email.',
-    { label: 'Verificar email', url },
-    'Si no creaste esta cuenta, ignorá este mensaje.',
-  );
+export const verificationEmail = (url: string): Content => {
+  const { subject, intro, action, outro } = mailTexts.verification;
+  return layout(subject, intro, { label: action, url }, outro);
+};
 
-export const passwordResetEmail = (url: string): Content =>
-  layout(
-    'Restablecé tu contraseña',
-    'Recibimos un pedido para restablecer la contraseña de tu cuenta.',
-    { label: 'Elegir una contraseña nueva', url },
-    'El enlace vence pronto y se usa una sola vez. Si no lo pediste, ignorá este mensaje.',
-  );
+export const passwordResetEmail = (url: string): Content => {
+  const { subject, intro, action, outro } = mailTexts.passwordReset;
+  return layout(subject, intro, { label: action, url }, outro);
+};
 
-export const alreadyRegisteredEmail = (loginUrl: string, recoveryUrl: string): Content =>
-  layout(
-    'Ya tenés una cuenta',
-    `Alguien intentó registrarse con tu email, pero ya tenés una cuenta. Si olvidaste la contraseña, recuperala en ${recoveryUrl}`,
-    { label: 'Iniciar sesión', url: loginUrl },
-    'Tu cuenta no cambió. Si no fuiste vos, ignorá este mensaje.',
-  );
+export const alreadyRegisteredEmail = (loginUrl: string, recoveryUrl: string): Content => {
+  const { subject, intro, action, outro } = mailTexts.alreadyRegistered;
+  return layout(subject, intro(recoveryUrl), { label: action, url: loginUrl }, outro);
+};

@@ -6,6 +6,7 @@ import { SubmitButton } from '@/shared/ui/submit-button';
 import { useContractForm } from '../hooks/useContractForm';
 import { emailOnlySchema } from '../schemas';
 import { FormError } from './FormError';
+import { texts } from '@/shared/content/texts';
 
 interface Props {
   request: UseMutationResult<void, Error, EmailOnlyInput>;
@@ -33,14 +34,14 @@ export function EmailRequestForm({ request, submitLabel, successMessage }: Props
     >
       <FormError error={request.error} />
       <FormField
-        label="Email"
+        label={texts.fields.email}
         type="email"
         autoComplete="email"
-        placeholder="vos@ejemplo.com"
+        placeholder={texts.fields.emailPlaceholder}
         error={formState.errors.email?.message}
         {...register('email')}
       />
-      <SubmitButton pending={request.isPending} pendingLabel="Enviando…">
+      <SubmitButton pending={request.isPending} pendingLabel={texts.common.sending}>
         {submitLabel}
       </SubmitButton>
     </form>

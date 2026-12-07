@@ -1,7 +1,13 @@
 import { cn } from 'cn';
+import { texts } from '../content/texts';
 import { Spinner } from './spinner';
 
-export function LoadingState({ label = 'Cargando…', fullScreen = false }) {
+interface Props {
+  label?: string;
+  fullScreen?: boolean;
+}
+
+export function LoadingState({ label = texts.common.loading, fullScreen = false }: Props) {
   return (
     <div
       role="status"

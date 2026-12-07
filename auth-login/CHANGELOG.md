@@ -2,6 +2,25 @@
 
 Los cambios de este componente se registran acá. Las versiones siguen [SemVer](https://semver.org/lang/es/) y cada una se etiqueta como `auth-login-vX.Y.Z`.
 
+## 0.2.0 (2026-12-05)
+
+Facilita adaptar el componente a una app. Sin cambios en el contrato HTTP, la base de datos ni el comportamiento de seguridad (sesión, CSRF, límites, roles).
+
+### Agregado
+
+- Tema claro además del oscuro, según el sistema o a elección (se recuerda en el navegador).
+- Textos de la interfaz en `frontend/src/shared/content/texts.ts` y de los correos en `backend/src/modules/mail/templates/texts.ts`.
+- Marca en `frontend/src/shared/content/brand.ts`.
+- `LogoutButton` y `app/private-pages.tsx` para reemplazar la pantalla de inicio; `paths.home` configurable.
+- `scripts/rename.mjs` y la guía `docs/new-app.md`.
+
+### Cambiado (importa al traerlo a una app existente)
+
+- `app/router.tsx` exporta `createRoutes()` en lugar de `routes`.
+- Desaparecen `features/auth/lib/messages.ts` y `e2e/support/google-messages.ts`.
+- Las pruebas unitarias usan páginas de reemplazo y leen los textos de los archivos de contenido; los E2E concentran lo propio del inicio en `e2e/support/home.ts`.
+- `frontend/index.html` toma título e idioma de los archivos de contenido y carga `public/theme-init.js`.
+
 ## 0.1.0 (2026-12-05)
 
 Primera versión.

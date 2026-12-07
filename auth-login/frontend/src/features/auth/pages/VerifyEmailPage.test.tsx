@@ -4,22 +4,23 @@ import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '@/test/render-app';
 import { recordRequests, server } from '@/test/server';
+import { texts } from '@/shared/content/texts';
 
 async function submit(user: UserEvent, password: string) {
-  await user.type(await screen.findByLabelText('Contraseña'), password);
-  await user.click(screen.getByRole('button', { name: 'Verificar email' }));
+  await user.type(await screen.findByLabelText(texts.fields.password), password);
+  await user.click(screen.getByRole('button', { name: texts.verification.submit }));
 }
 
 describe('VerifyEmailPage', () => {
   it('sends the token of the link and the password with a single POST', async () => {
     const requests = recordRequests();
     const { user } = renderApp('/verify-email?token=valid-token');
-    await screen.findByLabelText('Contraseña');
+    await screen.findByLabelText(texts.fields.password);
     expect(requests.filter(({ call }) => call === 'POST /api/auth/email/verify')).toHaveLength(0);
 
     await submit(user, 'my-secret-password');
 
-    expect(await screen.findByText('Tu email quedó verificado. Ya podés iniciar sesión.')).toBeInTheDocument();
+    expect(await screen.findByText(texts.verification.success)).toBeInTheDocument();
     const posts = requests.filter(({ call }) => call === 'POST /api/auth/email/verify');
     expect(posts).toHaveLength(1);
     expect(posts[0]?.body).toEqual({ token: 'valid-token', password: 'my-secret-password' });
@@ -28,20 +29,20 @@ describe('VerifyEmailPage', () => {
   it('removes the token from the address without adding a history entry', async () => {
     const { location, router } = renderApp('/verify-email?token=valid-token');
 
-    await screen.findByLabelText('Contraseña');
+    await screen.findByLabelText(texts.fields.password);
 
     await waitFor(() => expect(location()).toBe('/verify-email'));
     expect(router.state.historyAction).toBe('REPLACE');
-    expect(screen.getByLabelText('Contraseña')).toBeInTheDocument();
+    expect(screen.getByLabelText(texts.fields.password)).toBeInTheDocument();
   });
 
   it('requires the password', async () => {
     const requests = recordRequests();
     const { user } = renderApp('/verify-email?token=valid-token');
 
-    await user.click(await screen.findByRole('button', { name: 'Verificar email' }));
+    await user.click(await screen.findByRole('button', { name: texts.verification.submit }));
 
-    expect(await screen.findByText('Ingresá tu contraseña.')).toBeInTheDocument();
+    expect(await screen.findByText(texts.validation.passwordRequired)).toBeInTheDocument();
     expect(requests.filter(({ call }) => call === 'POST /api/auth/email/verify')).toHaveLength(0);
   });
 
@@ -50,11 +51,11 @@ describe('VerifyEmailPage', () => {
 
     await submit(user, 'wrong-password');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('La contraseña no coincide con la de esta cuenta.');
-    expect(screen.getByText(/Si no la reconocés, redefinila/)).toBeInTheDocument();
-    await user.clear(screen.getByLabelText('Contraseña'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(texts.verification.wrongPassword);
+    expect(screen.getByText(texts.verification.wrongPasswordHelp)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(texts.fields.password));
     await submit(user, 'my-secret-password');
-    expect(await screen.findByText(/Tu email quedó verificado/)).toBeInTheDocument();
+    expect(await screen.findByText(texts.verification.success)).toBeInTheDocument();
     expect(location()).toBe('/verify-email');
   });
 
@@ -62,7 +63,7 @@ describe('VerifyEmailPage', () => {
     const { user, location } = renderApp('/verify-email?token=valid-token');
 
     await submit(user, 'wrong-password');
-    await user.click(await screen.findByRole('link', { name: 'Recuperar contraseña' }));
+    await user.click(await screen.findByRole('link', { name: texts.verification.recoverPassword }));
 
     await waitFor(() => expect(location()).toBe('/forgot-password'));
   });
@@ -73,7 +74,7 @@ describe('VerifyEmailPage', () => {
 
     await submit(user, 'my-secret-password');
 
-    expect(await screen.findByRole('button', { name: /Verificando…/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: new RegExp(texts.verification.submitting) })).toBeInTheDocument();
   });
 
   it('offers a new link for a rejected token', async () => {
@@ -81,17 +82,17 @@ describe('VerifyEmailPage', () => {
 
     await submit(user, 'my-secret-password');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('El enlace no es válido o ya venció.');
-    await user.type(screen.getByLabelText('Email'), 'user@example.com');
-    await user.click(screen.getByRole('button', { name: 'Reenviar enlace' }));
-    expect(await screen.findByText(/te enviamos un enlace nuevo/)).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(texts.verification.invalidLink);
+    await user.type(screen.getByLabelText(texts.fields.email), 'user@example.com');
+    await user.click(screen.getByRole('button', { name: texts.verification.requestLink }));
+    expect(await screen.findByText(texts.verification.resendSuccess)).toBeInTheDocument();
   });
 
   it('offers a new link when the address has no token', async () => {
     renderApp('/verify-email');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('El enlace no es válido o ya venció.');
-    expect(screen.getByRole('button', { name: 'Reenviar enlace' })).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(texts.verification.invalidLink);
+    expect(screen.getByRole('button', { name: texts.verification.requestLink })).toBeInTheDocument();
   });
 
   it('allows retrying after a connection failure', async () => {
@@ -100,8 +101,8 @@ describe('VerifyEmailPage', () => {
 
     await submit(user, 'my-secret-password');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos conectar con el servidor.');
-    await user.click(screen.getByRole('button', { name: 'Verificar email' }));
-    expect(await screen.findByText(/Tu email quedó verificado/)).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(texts.errors.NETWORK_ERROR);
+    await user.click(screen.getByRole('button', { name: texts.verification.submit }));
+    expect(await screen.findByText(texts.verification.success)).toBeInTheDocument();
   });
 });

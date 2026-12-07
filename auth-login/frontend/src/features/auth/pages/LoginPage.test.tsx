@@ -4,15 +4,18 @@ import { describe, expect, it } from 'vitest';
 import { apiError, mockUser } from '@/mocks/handlers';
 import { renderApp } from '@/test/render-app';
 import { api, recordRequests, server } from '@/test/server';
+import { paths } from '@/app/routes';
+import { texts } from '@/shared/content/texts';
+import { findAdmin, findHome, findSignedInAs } from '@/test/pages';
 
-const email = () => screen.findByLabelText('Email');
-const password = () => screen.getByLabelText('Contraseña');
+const email = () => screen.findByLabelText(texts.fields.email);
+const password = () => screen.getByLabelText(texts.fields.password);
 
 async function signIn(url: string, address: string, secret = 'a-long-password') {
   const app = renderApp(url);
   await app.user.type(await email(), address);
   await app.user.type(password(), secret);
-  await app.user.click(screen.getByRole('button', { name: 'Entrar' }));
+  await app.user.click(screen.getByRole('button', { name: texts.login.submit }));
   return app;
 }
 
@@ -22,8 +25,8 @@ describe('LoginPage', () => {
 
     const { location } = await signIn('/login', '  User@Example.com ');
 
-    expect(await screen.findByText('Sesión iniciada como user@example.com')).toBeInTheDocument();
-    expect(location()).toBe('/');
+    expect(await findSignedInAs('user@example.com')).toBeInTheDocument();
+    expect(location()).toBe(paths.home);
     expect(requests.find(({ call }) => call === 'POST /api/auth/login')?.body).toEqual({
       email: 'user@example.com',
       password: 'a-long-password',
@@ -33,15 +36,15 @@ describe('LoginPage', () => {
   it('returns to the requested page after signing in', async () => {
     const { location } = await signIn('/login?returnTo=%2Fadmin', 'admin@example.com');
 
-    expect(await screen.findByRole('heading', { name: 'Administración' })).toBeInTheDocument();
+    expect(await findAdmin()).toBeInTheDocument();
     expect(location()).toBe('/admin');
   });
 
   it('ignores an external return address', async () => {
     const { location } = await signIn('/login?returnTo=%2F%2Fevil.com', 'user@example.com');
 
-    expect(await screen.findByRole('heading', { name: 'Tu cuenta' })).toBeInTheDocument();
-    expect(location()).toBe('/');
+    expect(await findHome()).toBeInTheDocument();
+    expect(location()).toBe(paths.home);
   });
 
   it('validates the fields and focuses the first invalid one', async () => {
@@ -49,19 +52,19 @@ describe('LoginPage', () => {
     const { user } = renderApp('/login');
     const input = await email();
 
-    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+    await user.click(screen.getByRole('button', { name: texts.login.submit }));
 
-    expect(await screen.findByText('Ingresá tu email.')).toBeInTheDocument();
-    expect(screen.getByText('Ingresá tu contraseña.')).toBeInTheDocument();
+    expect(await screen.findByText(texts.validation.emailRequired)).toBeInTheDocument();
+    expect(screen.getByText(texts.validation.passwordRequired)).toBeInTheDocument();
     expect(input).toHaveFocus();
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveAccessibleDescription('Ingresá tu email.');
+    expect(input).toHaveAccessibleDescription(texts.validation.emailRequired);
     expect(requests.filter(({ call }) => call.startsWith('POST'))).toEqual([]);
   });
 
   it('can be used with the keyboard only', async () => {
     const { user } = renderApp('/login');
-    const google = await screen.findByRole('link', { name: 'Continuar con Google' });
+    const google = await screen.findByRole('link', { name: texts.google.button });
 
     await user.tab();
     expect(google).toHaveFocus();
@@ -70,7 +73,7 @@ describe('LoginPage', () => {
     await user.tab();
     await user.keyboard('a-long-password{Enter}');
 
-    expect(await screen.findByRole('heading', { name: 'Tu cuenta' })).toBeInTheDocument();
+    expect(await findHome()).toBeInTheDocument();
   });
 
   it('shows the loading state while signing in', async () => {
@@ -78,20 +81,20 @@ describe('LoginPage', () => {
 
     await signIn('/login', 'user@example.com');
 
-    expect(await screen.findByRole('button', { name: 'Entrando…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: texts.login.submitting })).toBeDisabled();
   });
 
   it('reports wrong credentials and moves the focus to the message', async () => {
     await signIn('/login', 'user@example.com', 'wrong-password');
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Email o contraseña incorrectos.');
+    expect(alert).toHaveTextContent(texts.errors.INVALID_CREDENTIALS);
     expect(alert).toHaveFocus();
   });
 
   it.each([
-    ['limited@example.com', 'Demasiados intentos. Intentá de nuevo en 2 minutos.'],
-    ['unverified@example.com', 'Todavía no verificaste tu email.'],
+    ['limited@example.com', `${texts.errors.RATE_LIMITED} ${texts.retryHint.minutes(2)}`],
+    ['unverified@example.com', texts.errors.EMAIL_NOT_VERIFIED],
   ])('translates the error for %s', async (address, message) => {
     await signIn('/login', address);
 
@@ -102,9 +105,9 @@ describe('LoginPage', () => {
     const { user } = await signIn('/login', 'unverified@example.com');
     const requests = recordRequests();
 
-    await user.click(await screen.findByRole('button', { name: 'Reenviar enlace de verificación' }));
+    await user.click(await screen.findByRole('button', { name: texts.verification.resendButton }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('te enviamos un enlace nuevo');
+    expect(await screen.findByRole('status')).toHaveTextContent(texts.verification.resendSuccess);
     expect(requests.find(({ call }) => call === 'POST /api/auth/email/resend')?.body).toEqual({
       email: 'unverified@example.com',
     });
@@ -117,14 +120,14 @@ describe('LoginPage', () => {
 
     await signIn('/login', 'user@example.com');
 
-    expect(await screen.findByText('Ingresá un email válido.')).toBeInTheDocument();
+    expect(await screen.findByText(texts.validation.emailInvalid)).toBeInTheDocument();
     expect(await email()).toHaveFocus();
   });
 
   it('offers Google keeping the return address', async () => {
     renderApp('/login?returnTo=%2Fadmin');
 
-    expect(await screen.findByRole('link', { name: 'Continuar con Google' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: texts.google.button })).toHaveAttribute(
       'href',
       '/api/auth/google?returnTo=%2Fadmin',
     );
@@ -139,15 +142,15 @@ describe('LoginPage', () => {
     await waitFor(() => expect(requests.map(({ call }) => call)).toContain('GET /api/auth/config'));
     await delay(50);
 
-    expect(screen.queryByRole('link', { name: 'Continuar con Google' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: texts.google.button })).not.toBeInTheDocument();
   });
 
   it.each([
-    ['google_failed', 'No pudimos iniciar sesión con Google. Intentá de nuevo.'],
-    ['google_email_not_verified', 'Google no confirmó tu email.'],
-    ['google_account_conflict', 'Ya hay otra cuenta de Google vinculada a este email.'],
-    ['google_disabled', 'El acceso con Google no está disponible.'],
-    ['<script>', 'No pudimos completar el inicio de sesión.'],
+    ['google_failed', texts.google.errors.google_failed],
+    ['google_email_not_verified', texts.google.errors.google_email_not_verified],
+    ['google_account_conflict', texts.google.errors.google_account_conflict],
+    ['google_disabled', texts.google.errors.google_disabled],
+    ['<script>', texts.google.unknownError],
   ])('explains the callback error %s', async (code, message) => {
     renderApp(`/login?error=${encodeURIComponent(code)}`);
 
@@ -159,8 +162,8 @@ describe('LoginPage', () => {
 
     const { location } = renderApp('/login');
 
-    expect(await screen.findByRole('heading', { name: 'Tu cuenta' })).toBeInTheDocument();
-    expect(location()).toBe('/');
+    expect(await findHome()).toBeInTheDocument();
+    expect(location()).toBe(paths.home);
   });
 
   it('can still be used when the session cannot be checked', async () => {

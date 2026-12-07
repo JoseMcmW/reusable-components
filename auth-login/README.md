@@ -1,4 +1,4 @@
-# auth-login 0.1.0
+# auth-login 0.2.0
 
 Login listo para copiar a una app nueva, para no volver a planificarlo ni programarlo:
 
@@ -7,7 +7,8 @@ Login listo para copiar a una app nueva, para no volver a planificarlo ni progra
 - Recuperación de contraseña.
 - Login con Google (OpenID Connect, código + PKCE). **Probado solo contra dobles y un proveedor falso: nunca con credenciales reales.**
 - Roles `user` y `admin`, con guard en el backend, ruta protegida en el frontend y seed del primer admin.
-- Interfaz completa (tema oscuro, textos en español) y un modo para desarrollarla sin backend.
+- Interfaz completa (tema claro y oscuro, textos en español centralizados) y un modo para desarrollarla sin backend.
+- Script para crear una app con su propio nombre y [guía para traer después las correcciones](docs/new-app.md).
 
 Contenido:
 
@@ -26,7 +27,7 @@ Contenido:
 
 ## Stack
 
-Versiones fijadas en `package-lock.json` al publicar la 0.1.0 (2026-12-05).
+Versiones fijadas en `package-lock.json` al publicar la 0.1.0 (2026-12-05); la 0.2.0 no las cambia.
 
 | Pieza | Versión |
 |---|---|
@@ -51,6 +52,8 @@ auth-login/
 ├── backend/     API NestJS + Prisma (src/modules/auth, mail, admin, health)
 ├── frontend/    React + Vite (src/app, src/features/auth, src/features/home, src/shared)
 ├── e2e/         suite Playwright
+├── scripts/     rename.mjs: crea una app con otro nombre
+├── docs/        guía para apps nuevas
 └── compose.yaml entorno local
 ```
 
@@ -167,7 +170,7 @@ Entradas especiales del imitador (`frontend/src/mocks/handlers.ts`): la contrase
 
 ### Tests end to end
 
-Necesitan Docker y cualquier Node reciente en el host (el script no instala nada). Una corrida completa tarda alrededor de 10 minutos en Windows.
+Necesitan Docker y cualquier Node reciente en el host (el script no instala nada). Una corrida completa tarda alrededor de 10 minutos en Windows. Leen los textos de los mismos archivos que la app.
 
 ```powershell
 node e2e/run.mjs           # o npm run test:e2e
@@ -253,7 +256,7 @@ Evitan que alguien se quede con la cuenta de otro:
 5. Si hay un usuario **sin verificar** (pudo registrarlo un tercero), se vincula, se marca verificado, **se anula su contraseña** y se borran sus sesiones y enlaces pendientes. El dueño puede definir otra con "recuperar contraseña".
 6. Si el usuario ya tiene vinculada otra cuenta de Google, se rechaza.
 
-La versión 0.1.0 no permite vincular ni desvincular Google desde la interfaz.
+Todavía no se puede vincular ni desvincular Google desde la interfaz.
 
 ## Correo
 
@@ -270,18 +273,29 @@ El envío se hace después de responder, en una cola en memoria, sin reintentos:
 
 | Qué | Dónde |
 |---|---|
-| Colores, radios, tipografía y punto de quiebre | tokens en `frontend/src/index.css` (solo tema oscuro) |
-| Panel de marca de las pantallas de acceso | `frontend/src/app/layouts/BrandPanel.tsx`, pensado para reemplazarse |
-| Título y favicon | `frontend/index.html` |
-| Textos de la interfaz | páginas y componentes de `frontend/src/features/`, `features/auth/lib/messages.ts` y `oauth-errors.ts`, `shared/lib/error-messages.ts` |
-| Plantillas de correo | `backend/src/modules/mail/templates/auth-emails.ts` |
-| Pantalla posterior al login | `features/home/pages/HomePage.tsx` (la ruta `/`); rutas en `app/routes.ts` y `app/router.tsx` |
+| Nombre, título, panel lateral y logo | `frontend/src/shared/content/brand.ts` (el logo va en `frontend/public/`) |
+| Textos de la interfaz, tono e idioma | `frontend/src/shared/content/texts.ts` |
+| Textos de los correos | `backend/src/modules/mail/templates/texts.ts` (el diseño, en `auth-emails.ts`) |
+| Colores de ambos temas, radios, tipografía y punto de quiebre | tokens en `frontend/src/index.css` |
+| Páginas con sesión, incluida la de inicio | `frontend/src/app/private-pages.tsx` |
+| Ruta del inicio | `paths.home` en `frontend/src/app/routes.ts`; si no es `/`, `/` redirige ahí |
+| Cierre de sesión | `<LogoutButton />` de `@/features/auth`, en el lugar que quieras |
+| Cómo reconocen los E2E la sesión y cómo salen | `e2e/support/home.ts` |
+| Favicon | `frontend/index.html` |
 | Duración de sesiones y enlaces | variables de entorno |
 | Límites de intentos | `backend/src/common/rate-limit/rate-limit.ts` |
 | Política de contraseña | `contract/src/common.ts` |
 | Roles | `contract/src/`, `backend/prisma/schema.prisma` (con migración) y `RequireRole` |
 
-Si cambiás las rutas `/verify-email` o `/reset-password`, cambialas también en `backend/src/modules/mail/application/auth-mailer.ts`; si cambiás textos, actualizá los tests y la suite E2E que los buscan.
+Si cambiás las rutas `/verify-email` o `/reset-password`, cambialas también en `backend/src/modules/mail/application/auth-mailer.ts`.
+
+### Tema
+
+Cada token se define una vez con `light-dark(<claro>, <oscuro>)`. Por defecto manda la preferencia del sistema; el selector "Tema" (en las pantallas de acceso y en las páginas con sesión) permite elegir claro u oscuro, y la elección se guarda en `localStorage` (clave `theme`, que `public/theme-init.js` aplica antes de pintar). Con "Sistema" no se guarda nada. Si cambiás colores, mantené el texto en 4,5:1 y los bordes de controles en 3:1; la suite E2E lo mide en ambos temas.
+
+### Pantalla de inicio y pruebas
+
+Las pruebas de los flujos de acceso montan páginas de reemplazo (`frontend/src/test/pages.tsx`), así que cambiar tu inicio no las rompe. Los textos que buscan, también en los E2E, salen de los archivos de contenido. Lo propio de las páginas de ejemplo está en `features/home/*.test.tsx` y `e2e/tests/app/example-home.spec.ts`: borralo junto con ellas.
 
 Límites actuales:
 
@@ -297,10 +311,11 @@ Límites actuales:
 
 ### A. La app arranca desde este componente (lo más simple)
 
-1. Copiá la carpeta `auth-login/` al repositorio nuevo, sin `node_modules`, `dist` ni `.env` (un clon limpio ya cumple). Anotá el origen y la versión (`auth-login-v0.1.0`).
-2. Copiá también `.gitignore` y `.gitattributes` de la raíz de `reusable-components`, y `.github/workflows/auth-login.yml` (ajustá rutas y nombre).
-3. `Copy-Item .env.example .env`, ajustá `COMPOSE_PROJECT_NAME`, y seguí [Instalación y arranque](#instalación-y-arranque).
-4. [Personalizá](#personalización) y agregá tus módulos en `backend/src/modules/` y `frontend/src/features/`.
+```powershell
+node scripts/rename.mjs mi-app --out ..\..\mi-app
+```
+
+Los pasos completos, y cómo traer después las correcciones, están en [`docs/new-app.md`](docs/new-app.md).
 
 ### B. Sumarlo a una app existente (NestJS + React)
 
@@ -321,6 +336,7 @@ $items = @(
   "backend\test", "backend\vitest.config.ts",
   "frontend\src\app", "frontend\src\features\auth", "frontend\src\features\home", "frontend\src\shared",
   "frontend\src\test", "frontend\src\mocks", "frontend\src\vite-env.d.ts", "frontend\src\index.css",
+  "frontend\public\theme-init.js",
   ".env.example"
 )
 foreach ($item in $items) {
@@ -464,11 +480,11 @@ El lint del componente (`eslint.config.js`, `.dependency-cruiser.cjs` y sus depe
 | `backend/src/main.ts` | `import 'reflect-metadata'`, `NestFactory.create<NestExpressApplication>`, `configureApp(app)`, hooks de apagado y puerto desde `ConfigService`. Los tests importan `AppModule` desde `src/app.module.ts` y `configureApp` desde `src/app.setup.ts` |
 | `backend/prisma/schema.prisma` | Usá el `generator` y el `datasource` del componente (el código importa `src/generated/prisma/`; ajustá tus imports) y sumá sus enums y modelos a los tuyos |
 | `frontend/tsconfig.json` | Usá el del componente (alias `@`, tipos de Vite) y volvé a sumar tus opciones |
-| `frontend/vite.config.ts` | Sumá los plugins (`react`, `tailwindcss` y `msw` en modo `mock`), el alias `@`, `optimizeDeps`, el proxy `/api` y el bloque `test` |
+| `frontend/vite.config.ts` | Sumá los plugins (`content`, `react`, `tailwindcss` y `msw` en modo `mock`), el alias `@`, `optimizeDeps`, el proxy `/api` y el bloque `test` |
 | `frontend/src/main.tsx` | Usá el del componente: importa `./index.css` y monta `app/App` (que ya trae `QueryClientProvider` y el router) |
-| `frontend/src/app/router.tsx` | Sumá tus rutas: dentro de `ProtectedLayout` las que exigen sesión, dentro de `PublicLayout` las demás |
+| `frontend/src/app/private-pages.tsx` y `router.tsx` | Tus páginas con sesión van en `private-pages.tsx`; las públicas, dentro de `PublicLayout` en `router.tsx` |
 | `frontend/src/index.css` | Si ya tenías uno, dejá primero el del componente (los `@import` y tokens) y tus estilos después |
-| `frontend/index.html` | Que cargue `/src/main.tsx` y tenga `<meta name="referrer" content="no-referrer" />` (los enlaces de correo llevan tokens) |
+| `frontend/index.html` | Que cargue `/src/main.tsx` y `/theme-init.js`, y tenga `<meta name="referrer" content="no-referrer" />` (los enlaces de correo llevan tokens) |
 | `.gitignore` | `node_modules/`, `dist/`, `.env`, `backend/src/generated/` |
 | `.env` | En la **raíz** de tu app, a partir de `.env.example`. Ajustá `DATABASE_URL`, `COOKIE_SECRET` y SMTP |
 
@@ -500,11 +516,13 @@ Remove-Item Env:DATABASE_URL
 Hay tests del componente que asumen que no hay nada más en la app:
 
 - `backend/test/openapi.e2e-spec.ts` compara la lista exacta de endpoints documentados: falla hasta que agregues los tuyos.
-- Varios tests de `frontend/src/features/` esperan que `/` sea la `HomePage` del componente: si la reemplazás, habrá que actualizarlos.
+- `features/home/pages/*.test.tsx` son de las páginas de ejemplo: borralos si las reemplazás. El resto no depende de ellas.
 
 Después: serví frontend y API en el **mismo origen** (`/api` detrás de un proxy), configurá SMTP y Google, y revisá dependencias desactualizadas y vulnerabilidades antes de adoptarlo.
 
 #### Alcance del ensayo de la opción B
+
+El ensayo es de la 0.1.0: **no se repitió con la 0.2.0**.
 
 Se ensayó el 2026-12-05 sobre una app nueva y mínima, creada para la prueba: un backend NestJS ESM con un módulo y endpoint propios, un modelo de Prisma con una migración previa, y un frontend React + Vite con una página y una hoja de estilos propias. El script de copia corrió en Windows PowerShell 5.1; el resto, en contenedores Linux `node:26.14.0-bookworm-slim` (npm 11.21.3), instalando sin el `package-lock.json` del componente. Los `tsconfig*.json`, `nest-cli.json`, `prisma.config.ts`, `vite.config.ts` y los dos `main` se tomaron del componente tal cual, porque la app de prueba no tenía opciones propias que conservar.
 
@@ -559,7 +577,7 @@ Seguridad y operación:
 Funcionales:
 
 - Si en otra pestaña cambia el usuario o se cierra la sesión, esta pestaña **muestra el usuario anterior** hasta que vuelve a tener el foco pasados 60 segundos desde la última comprobación, o hasta que la API responde 401.
-- Sin segundo factor, passkeys, otros proveedores, panel de administración, gestión de perfil ni internacionalización. Solo tema oscuro.
+- Sin segundo factor, passkeys, otros proveedores, panel de administración ni gestión de perfil. Los textos están centralizados, pero hay un solo idioma a la vez (sin selector).
 - La ruta `/admin` y `GET /api/admin/ping` son un ejemplo de rol; la autorización real es la del backend.
 - Las rutas de la API fuera de `/api` responden el 404 por defecto de Express (HTML), no el formato de error JSON.
 

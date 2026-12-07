@@ -8,6 +8,7 @@ import { ResendVerificationButton } from '../components/ResendVerificationButton
 import { useRegister } from '../hooks/account';
 import { useContractForm } from '../hooks/useContractForm';
 import { passwordHint, registerSchema } from '../schemas';
+import { texts } from '@/shared/content/texts';
 
 export function RegisterPage() {
   const registration = useRegister();
@@ -20,9 +21,9 @@ export function RegisterPage() {
     const { email } = registration.variables;
     return (
       <>
-        <PageHeading title="Revisá tu email" />
+        <PageHeading title={texts.register.sentTitle} />
         <StatusMessage tone="success" focus>
-          Te enviamos un mensaje a {email} con los pasos para continuar.
+          {texts.register.sent(email)}
         </StatusMessage>
         <ResendVerificationButton email={email} />
         <LoginLink />
@@ -32,7 +33,7 @@ export function RegisterPage() {
 
   return (
     <>
-      <PageHeading title="Crear cuenta" description="Registrate con tu email." />
+      <PageHeading title={texts.register.title} description={texts.register.description} />
       <FormError error={registration.error} />
       <form
         noValidate
@@ -40,26 +41,26 @@ export function RegisterPage() {
         onSubmit={handleSubmit((values) => registration.mutate(values, { onError: showFieldErrors }))}
       >
         <FormField
-          label="Email"
+          label={texts.fields.email}
           type="email"
           autoComplete="email"
-          placeholder="vos@ejemplo.com"
+          placeholder={texts.fields.emailPlaceholder}
           error={formState.errors.email?.message}
           {...register('email')}
         />
         <FormField
-          label="Contraseña"
+          label={texts.fields.password}
           type="password"
           autoComplete="new-password"
           hint={passwordHint}
           error={formState.errors.password?.message}
           {...register('password')}
         />
-        <SubmitButton pending={registration.isPending} pendingLabel="Creando cuenta…">
-          Crear cuenta
+        <SubmitButton pending={registration.isPending} pendingLabel={texts.register.submitting}>
+          {texts.register.submit}
         </SubmitButton>
       </form>
-      <LoginLink>Ya tengo cuenta</LoginLink>
+      <LoginLink>{texts.register.haveAccount}</LoginLink>
     </>
   );
 }

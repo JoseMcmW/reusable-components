@@ -1,11 +1,12 @@
 import { expect } from '@playwright/test';
+import { mailTexts } from './texts';
 
 /** Mailpit API. */
 const MAIL = process.env.MAIL_URL ?? 'http://localhost:8025';
 
 export const subjects = {
-  verify: 'Verificá tu email',
-  reset: 'Restablecé tu contraseña',
+  verify: mailTexts.verification.subject,
+  reset: mailTexts.passwordReset.subject,
 } as const;
 
 async function messagesTo(address: string): Promise<{ ID: string; Subject: string }[]> {
