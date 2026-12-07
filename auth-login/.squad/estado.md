@@ -1,13 +1,13 @@
 # Estado
 - Proyecto: componente reusable `auth-login`
-- Fase actual: terminado. Versión 0.1.0 publicada (tag `auth-login-v0.1.0`, 609495d); T1 a T6 mergeadas (PR #1 a #6)
+- Fase actual: terminado. Versión 0.2.0 publicada (tag `auth-login-v0.2.0`); la 0.1.0 salió con el tag `auth-login-v0.1.0` (609495d), T1 a T6 mergeadas (PR #1 a #6)
 - Mejoras: Jose informó el 2026-12-05 que las aplicó a la skill
 - Aprobaciones de PR: por comentario; Jose decidió no crear las GitHub Apps por ahora
 - PR de documentación: Jose informó que actualizó la skill para abaratarlos (sin verificar)
 - Limpieza: el 2026-12-05, con aprobación de Jose, se borraron `qa-e2e-JOS-8`, `qa-e2e-JOS-9` y los volúmenes, imágenes y red de Docker `auth-login-jos6*` y `qa6core-net`
 - Skill: el 2026-12-05, con aprobación de Jose, se agregó a `flujo-pr.md` la vía "PR de registros" (sin subagentes, `DOCS: CHECKED <sha>`); primer uso con JOS-12
 - Catálogo: `ubicaciones.md` de la skill ya apunta a `CATALOG.md` (verificado el 2026-12-05)
-- 0.2.0 (2026-12-07, rama `feat/auth-login-0.2.0`, sin commit hasta que Jose lo pida): páginas con sesión y E2E con un solo punto de ajuste, tema claro/oscuro, textos centralizados, marca en `brand.ts`, `scripts/rename.mjs` y `docs/new-app.md`. Verificado: lint, typecheck, pruebas, build y E2E (app 27, google 13), y una copia renombrada con otro inicio. Sin verificar: integración con la app real de finanzas
+- 0.2.0 publicada el 2026-12-07 (tag `auth-login-v0.2.0`, d3cd374; PR #9 y ajustes menores en PR #10, 2f796e6, que el tag no incluye; Reviewer y QA aprobaron por comentario): páginas con sesión y E2E con un solo punto de ajuste, tema claro/oscuro, textos centralizados, marca en `brand.ts`, `scripts/rename.mjs` y `docs/new-app.md`. Verificado: lint, typecheck, pruebas, build y E2E (app 27, google 13), y una copia renombrada con otro inicio. Sin verificar: integración con la app real de finanzas
 - Pendiente sin probar: Google con credenciales reales (las carga Jose en `.env`), SMTP real, HTTPS en producción
 - Posible 0.1.1: la guarda de `E2E_PROJECT` no expande variables del `.env`; la etapa `build` de los Dockerfiles copia `e2e/`; `mail.ts` asume el orden de Mailpit
 - Documentos: JOS-11 (PR #7) mergeado; JOS-12 actualiza este archivo desde una rama `docs/`
