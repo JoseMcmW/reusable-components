@@ -291,7 +291,7 @@ Si cambiás las rutas `/verify-email` o `/reset-password`, cambialas también en
 
 ### Tema
 
-Cada token se define una vez con `light-dark(<claro>, <oscuro>)`. Por defecto manda la preferencia del sistema; el selector "Tema" (en las pantallas de acceso y en las páginas con sesión) permite elegir claro u oscuro, y la elección se guarda en `localStorage` (clave `theme`, que `public/theme-init.js` aplica antes de pintar). Con "Sistema" no se guarda nada. Si cambiás colores, mantené el texto en 4,5:1 y los bordes de controles en 3:1; la suite E2E lo mide en ambos temas.
+Cada token se define una vez con `light-dark(<claro>, <oscuro>)`. Por defecto manda la preferencia del sistema; un botón de icono (sol o luna, arriba a la derecha en las pantallas de acceso y en las páginas con sesión) alterna entre claro y oscuro, y la elección se guarda en `localStorage` (clave `theme`, que `public/theme-init.js` aplica antes de pintar). Mientras nadie elige, no se guarda nada y el botón sigue los cambios del sistema; el botón es `frontend/src/shared/ui/theme-toggle.tsx` y sus textos accesibles están en `texts.ts`. Una vez elegido, volver a seguir al sistema exige borrar la clave `theme` del navegador. Si cambiás colores, mantené el texto en 4,5:1 y los bordes de controles en 3:1; la suite E2E lo mide en ambos temas.
 
 ### Pantalla de inicio y pruebas
 

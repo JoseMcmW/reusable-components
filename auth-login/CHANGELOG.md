@@ -2,6 +2,13 @@
 
 Los cambios de este componente se registran acá. Las versiones siguen [SemVer](https://semver.org/lang/es/) y cada una se etiqueta como `auth-login-vX.Y.Z`.
 
+## Sin publicar
+
+### Cambiado (importa al traerlo a una app existente)
+
+- El selector desplegable de tema se reemplaza por un botón de icono (sol o luna) arriba a la derecha que alterna claro y oscuro. Ya no existe la opción «Sistema»: sin elección guardada se sigue al sistema y, tras elegir, se guarda en `localStorage` (clave `theme`).
+- `ThemeSelect` (`shared/ui/theme-select.tsx`) pasa a `ThemeToggle` (`shared/ui/theme-toggle.tsx`) y `texts.theme` solo tiene `light` y `dark`, con el texto accesible de la acción. Los E2E ya no usan `selectOption` para el tema.
+
 ## 0.2.0 (2026-12-05)
 
 Facilita adaptar el componente a una app. Sin cambios en el contrato HTTP, la base de datos ni el comportamiento de seguridad (sesión, CSRF, límites, roles).
