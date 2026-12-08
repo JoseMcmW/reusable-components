@@ -1,5 +1,5 @@
-/** "system" follows the operating system; the other two are an explicit choice of the person. */
-export const themes = ['system', 'light', 'dark'] as const;
+/** The person picks one of these; without a choice, the theme of the operating system applies. */
+export const themes = ['light', 'dark'] as const;
 export type Theme = (typeof themes)[number];
 
 /** Also read by public/theme-init.js, before the application loads. */
@@ -7,22 +7,28 @@ const STORAGE_KEY = 'theme';
 
 const isTheme = (value: unknown): value is Theme => themes.includes(value as Theme);
 
-export function storedTheme(): Theme {
+/** The theme the person chose in this browser, or null while the system decides. */
+export function storedTheme(): Theme | null {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
-    return isTheme(value) ? value : 'system';
+    return isTheme(value) ? value : null;
   } catch {
     // Storage can be blocked by the browser
-    return 'system';
+    return null;
   }
 }
 
+/** The theme the page is showing: the chosen one, or else the one of the operating system. */
+export function effectiveTheme(): Theme {
+  const stored = storedTheme();
+  if (stored) return stored;
+  return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 export function chooseTheme(theme: Theme): void {
-  if (theme === 'system') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.theme = theme;
   try {
-    if (theme === 'system') localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, theme);
+    localStorage.setItem(STORAGE_KEY, theme);
   } catch {
     // The choice then lasts as long as the page
   }

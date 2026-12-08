@@ -3,7 +3,6 @@ import {
   ADMINS,
   button,
   emailField,
-  field,
   googleButton,
   link,
   login,
@@ -16,6 +15,23 @@ import { expect, test } from '../../support/fixtures';
 import { paths, texts } from '../../support/texts';
 
 const { first } = ADMINS;
+
+/** The theme button is named after its action: "switch to <theme>" is there only while another theme is shown. */
+const themeToggle = (page: Page) =>
+  page.getByRole('button', { name: new RegExp(`^(${texts.theme.light}|${texts.theme.dark})$`) });
+
+/** Colors transition when the theme or the hover state changes: wait a frame so they started, then until they end. */
+async function settled(page: Page) {
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+}
+
+async function showTheme(page: Page, theme: 'light' | 'dark') {
+  await expect(themeToggle(page)).toBeVisible();
+  const toggle = button(page, texts.theme[theme]);
+  if (await toggle.count()) await toggle.click();
+  await expect(button(page, texts.theme[theme === 'light' ? 'dark' : 'light'])).toBeVisible();
+}
 
 const showGoogle = (page: Page) =>
   page.route('**/api/auth/config', (route) => route.fulfill({ json: { googleEnabled: true } }));
@@ -31,7 +47,7 @@ test('the access pages work with the keyboard and focus is visible', async ({ pa
     link(page, texts.login.forgotPassword),
     link(page, texts.login.createAccount),
     button(page, texts.login.submit),
-    field(page, texts.theme.label),
+    themeToggle(page),
   ];
   for (const element of order) {
     await page.keyboard.press('Tab');
@@ -93,20 +109,19 @@ for (const theme of ['light', 'dark'] as const) {
     const check = async (name: string, locator: Locator) => {
       await expect(locator).toBeVisible();
       await page.mouse.move(0, 0);
-      // Colors transition when the theme or the hover state changes: measure once they settled
-      await page.waitForFunction(() => document.getAnimations().length === 0);
+      await settled(page);
       const ratios = await contrast(locator);
       expect.soft(ratios.border, `${name} border`).toBeGreaterThanOrEqual(3);
       expect.soft(ratios.text, `${name} text`).toBeGreaterThanOrEqual(4.5);
     };
     await page.goto(paths.login);
-    await field(page, texts.theme.label).selectOption(theme);
+    await showTheme(page, theme);
     await check('email field', emailField(page));
     await check('password field', passwordField(page));
     await check('Google button', googleButton(page));
-    await check('theme selector', field(page, texts.theme.label));
+    await check('theme button', themeToggle(page));
     const textRatio = async (locator: Locator) => {
-      await page.waitForFunction(() => document.getAnimations().length === 0);
+      await settled(page);
       return (await contrast(locator)).text;
     };
     expect.soft(await textRatio(button(page, texts.login.submit)), 'submit button text').toBeGreaterThanOrEqual(4.5);
@@ -126,15 +141,63 @@ test('the theme follows the system until one is chosen, and the choice is rememb
   const dark = await background();
   expect(dark).not.toBe(light);
 
-  await field(page, texts.theme.label).selectOption('light');
+  // Without a choice the system rules and nothing is stored; one click picks the opposite of what is shown
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.reload();
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  expect(await background()).toBe(light);
+  await button(page, texts.theme.dark).click();
+  expect(await background()).toBe(dark);
+  await page.reload();
+  expect(await background()).toBe(dark);
+  await expect(button(page, texts.theme.light)).toBeVisible();
+
+  await button(page, texts.theme.light).click();
   expect(await background()).toBe(light);
   await page.reload();
-  await expect(field(page, texts.theme.label)).toHaveValue('light');
   expect(await background()).toBe(light);
+  await expect(button(page, texts.theme.dark)).toBeVisible();
+  // The choice wins over the system
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await background()).toBe(light);
+  await expect(button(page, texts.theme.dark)).toBeVisible();
+});
 
-  await field(page, texts.theme.label).selectOption('system');
-  expect(await background()).toBe(dark);
+test('without a chosen theme the button follows the system while the page is open', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(paths.login);
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  const icon = page.locator('button[aria-label] svg');
+  await expect(button(page, texts.theme.dark)).toBeVisible();
+  const lightIcon = await icon.innerHTML();
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(button(page, texts.theme.light)).toBeVisible();
+  expect(await icon.innerHTML()).not.toBe(lightIcon);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(button(page, texts.theme.dark)).toBeVisible();
+  expect(await icon.innerHTML()).toBe(lightIcon);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+});
+
+test('the theme button measures 20 px of icon and does not cover the content at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.goto(paths.login);
+  const toggle = themeToggle(page);
+  await expect(toggle).toBeVisible();
+  const icon = await toggle.locator('svg').boundingBox();
+  expect(icon?.width).toBe(20);
+  expect(icon?.height).toBe(20);
+
+  const buttonBox = await toggle.boundingBox();
+  const content = await page.locator('main').evaluate((main) => {
+    // The first thing the person sees: the top of the first child of the main content
+    const rect = (main.firstElementChild as HTMLElement).getBoundingClientRect();
+    return { top: rect.top + window.scrollY, left: rect.left, right: rect.right };
+  });
+  expect(buttonBox).not.toBeNull();
+  // The button is fixed at the top: the content, at scroll 0, must start below it
+  expect(content.top).toBeGreaterThanOrEqual(buttonBox!.y + buttonBox!.height);
 });
 
 async function expectNoHorizontalScroll(page: Page, name: string) {
