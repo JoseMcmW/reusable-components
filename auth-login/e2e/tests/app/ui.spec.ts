@@ -155,6 +155,44 @@ test('the theme follows the system until one is chosen, and the choice is rememb
   // The choice wins over the system
   await page.emulateMedia({ colorScheme: 'dark' });
   expect(await background()).toBe(light);
+  await expect(button(page, texts.theme.dark)).toBeVisible();
+});
+
+test('without a chosen theme the button follows the system while the page is open', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(paths.login);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  const icon = page.locator('button[aria-label] svg');
+  await expect(button(page, texts.theme.dark)).toBeVisible();
+  const lightIcon = await icon.innerHTML();
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(button(page, texts.theme.light)).toBeVisible();
+  expect(await icon.innerHTML()).not.toBe(lightIcon);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(button(page, texts.theme.dark)).toBeVisible();
+  expect(await icon.innerHTML()).toBe(lightIcon);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+});
+
+test('the theme button measures 20 px of icon and does not cover the content at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.goto(paths.login);
+  const toggle = themeToggle(page);
+  await expect(toggle).toBeVisible();
+  const icon = await toggle.locator('svg').boundingBox();
+  expect(icon?.width).toBe(20);
+  expect(icon?.height).toBe(20);
+
+  const buttonBox = await toggle.boundingBox();
+  const content = await page.locator('main').evaluate((main) => {
+    // The first thing the person sees: the top of the first child of the main content
+    const rect = (main.firstElementChild as HTMLElement).getBoundingClientRect();
+    return { top: rect.top + window.scrollY, left: rect.left, right: rect.right };
+  });
+  expect(buttonBox).not.toBeNull();
+  // The button is fixed at the top: the content, at scroll 0, must start below it
+  expect(content.top).toBeGreaterThanOrEqual(buttonBox!.y + buttonBox!.height);
 });
 
 async function expectNoHorizontalScroll(page: Page, name: string) {

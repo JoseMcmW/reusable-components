@@ -1,11 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { texts } from '../content/texts';
-import { chooseTheme, effectiveTheme, type Theme } from '../theme/theme';
+import { chooseTheme, effectiveTheme, storedTheme, type Theme } from '../theme/theme';
 import { Button } from './button';
 
 const icon = {
-  width: 20,
-  height: 20,
+  className: 'size-5',
   viewBox: '0 0 24 24',
   fill: 'none',
   stroke: 'currentColor',
@@ -32,21 +31,37 @@ function MoonIcon() {
   );
 }
 
-/** Switches between the light and the dark theme; the choice is remembered in this browser. */
+/**
+ * Switches between the light and the dark theme; the choice is remembered in this browser.
+ * Decision: it is the last element in the DOM, so it is the last in the tab order even though it sits at the
+ * top right of the screen: the content comes first for keyboard and screen reader users.
+ */
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(effectiveTheme);
+  const [chosen, setChosen] = useState(() => storedTheme() !== null);
   const next: Theme = theme === 'dark' ? 'light' : 'dark';
+
+  // Until a theme is chosen the system rules, so the button follows it while the page is open
+  useEffect(() => {
+    if (chosen || typeof matchMedia !== 'function') return;
+    const query = matchMedia('(prefers-color-scheme: dark)');
+    if (typeof query.addEventListener !== 'function') return;
+    const sync = () => setTheme(effectiveTheme());
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, [chosen]);
 
   return (
     <Button
       type="button"
       variant="outline"
       size="icon-lg"
-      className="fixed top-4 right-4 size-10 text-foreground"
+      className="fixed top-4 right-4 z-10 size-10 text-foreground"
       aria-label={texts.theme[next]}
       onClick={() => {
         chooseTheme(next);
         setTheme(next);
+        setChosen(true);
       }}
     >
       {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
