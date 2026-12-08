@@ -1,8 +1,8 @@
 # Estado
 - Proyecto: componente reusable `auth-login`
-- Versión de la skill: 1
+- Versión de la skill: 2
 - Fase actual: terminado. Versión 0.2.0 publicada (tag `auth-login-v0.2.0`); la 0.1.0 salió con el tag `auth-login-v0.1.0` (609495d), T1 a T6 mergeadas (PR #1 a #6)
-- Mejoras: Jose informó el 2026-12-05 que las aplicó a la skill
+- Mejoras: Jose informó el 2026-12-05 que las aplicó a la skill. El 2026-12-08 se migraron al personal brain (`dev-squad-improvements`, IMP-003 a IMP-028; 20 `done` por la skill 1.1.1 y 6 `open`) y se eliminó `mejoras-flujo.md`; `mejoras.md` queda como buffer vacío
 - Aprobaciones de PR: por comentario; Jose decidió no crear las GitHub Apps por ahora
 - PR de documentación: Jose informó que actualizó la skill para abaratarlos (sin verificar)
 - Limpieza: el 2026-12-05, con aprobación de Jose, se borraron `qa-e2e-JOS-8`, `qa-e2e-JOS-9` y los volúmenes, imágenes y red de Docker `auth-login-jos6*` y `qa6core-net`
