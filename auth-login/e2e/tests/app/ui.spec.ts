@@ -21,6 +21,7 @@ const themeToggle = (page: Page) =>
   page.getByRole('button', { name: new RegExp(`^(${texts.theme.light}|${texts.theme.dark})$`) });
 
 async function showTheme(page: Page, theme: 'light' | 'dark') {
+  await expect(themeToggle(page)).toBeVisible();
   const toggle = button(page, texts.theme[theme]);
   if (await toggle.count()) await toggle.click();
   await expect(button(page, texts.theme[theme === 'light' ? 'dark' : 'light'])).toBeVisible();
