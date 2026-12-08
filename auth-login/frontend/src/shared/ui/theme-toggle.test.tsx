@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { texts } from '@/shared/content/texts';
 import { renderApp } from '@/test/render-app';
@@ -21,6 +21,9 @@ function systemPrefers(value: 'light' | 'dark') {
     removeEventListener: (_type: string, listener: Listener) => listeners.delete(listener),
   }));
 }
+
+/** The listener is registered in a passive effect: it may not exist yet when the button first shows up. */
+const listening = (count: number) => waitFor(() => expect(listeners.size).toBe(count));
 
 const systemChangesTo = (value: 'light' | 'dark') =>
   act(() => {
@@ -79,6 +82,7 @@ describe('ThemeToggle', () => {
   it('follows the system when it changes while no theme is chosen', async () => {
     renderApp('/login');
     expect(await toggle(texts.theme.dark)).toBeVisible();
+    await listening(1);
 
     systemChangesTo('dark');
     expect(await toggle(texts.theme.light)).toBeVisible();
@@ -88,8 +92,9 @@ describe('ThemeToggle', () => {
 
   it('ignores the system once a theme is chosen, and stops listening to it', async () => {
     const { user } = renderApp('/login');
+    await listening(1);
     await user.click(await toggle(texts.theme.dark));
-    expect(listeners.size).toBe(0);
+    await listening(0);
 
     systemChangesTo('dark');
     systemChangesTo('light');
@@ -104,13 +109,15 @@ describe('ThemeToggle', () => {
     renderApp('/login');
 
     expect(await toggle(texts.theme.dark)).toBeVisible();
+    // Give the effects the chance to run: nothing may have been registered
+    await act(async () => {});
     expect(listeners.size).toBe(0);
   });
 
   it('removes its listener when it unmounts', async () => {
     renderApp('/login');
     await toggle(texts.theme.dark);
-    expect(listeners.size).toBe(1);
+    await listening(1);
 
     cleanup();
 

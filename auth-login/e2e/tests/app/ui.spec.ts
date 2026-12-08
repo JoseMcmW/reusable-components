@@ -20,6 +20,12 @@ const { first } = ADMINS;
 const themeToggle = (page: Page) =>
   page.getByRole('button', { name: new RegExp(`^(${texts.theme.light}|${texts.theme.dark})$`) });
 
+/** Colors transition when the theme or the hover state changes: wait a frame so they started, then until they end. */
+async function settled(page: Page) {
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+}
+
 async function showTheme(page: Page, theme: 'light' | 'dark') {
   await expect(themeToggle(page)).toBeVisible();
   const toggle = button(page, texts.theme[theme]);
@@ -103,8 +109,7 @@ for (const theme of ['light', 'dark'] as const) {
     const check = async (name: string, locator: Locator) => {
       await expect(locator).toBeVisible();
       await page.mouse.move(0, 0);
-      // Colors transition when the theme or the hover state changes: measure once they settled
-      await page.waitForFunction(() => document.getAnimations().length === 0);
+      await settled(page);
       const ratios = await contrast(locator);
       expect.soft(ratios.border, `${name} border`).toBeGreaterThanOrEqual(3);
       expect.soft(ratios.text, `${name} text`).toBeGreaterThanOrEqual(4.5);
@@ -116,7 +121,7 @@ for (const theme of ['light', 'dark'] as const) {
     await check('Google button', googleButton(page));
     await check('theme button', themeToggle(page));
     const textRatio = async (locator: Locator) => {
-      await page.waitForFunction(() => document.getAnimations().length === 0);
+      await settled(page);
       return (await contrast(locator)).text;
     };
     expect.soft(await textRatio(button(page, texts.login.submit)), 'submit button text').toBeGreaterThanOrEqual(4.5);

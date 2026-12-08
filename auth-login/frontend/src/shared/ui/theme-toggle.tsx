@@ -56,7 +56,7 @@ export function ThemeToggle() {
       type="button"
       variant="outline"
       size="icon-lg"
-      className="fixed top-4 right-4 z-10 size-10 text-foreground"
+      className="fixed top-4 right-4 z-10 size-10 bg-background text-foreground hover:bg-muted"
       aria-label={texts.theme[next]}
       onClick={() => {
         chooseTheme(next);
