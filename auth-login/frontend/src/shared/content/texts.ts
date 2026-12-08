@@ -11,10 +11,9 @@ export const texts = {
     sending: 'Enviando…',
   },
   theme: {
-    label: 'Tema',
-    system: 'Sistema',
-    light: 'Claro',
-    dark: 'Oscuro',
+    /** Name of the button: the action it does, not the current theme. */
+    light: 'Cambiar a tema claro',
+    dark: 'Cambiar a tema oscuro',
   },
   fields: {
     email: 'Email',
