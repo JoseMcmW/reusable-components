@@ -10,7 +10,12 @@ export function FormError({ error }: { error: Error | null }) {
   const hasFieldError = isApiError(error) && error.details.some(({ path }) => path in invalidFieldMessages);
 
   return (
-    <StatusMessage tone="error" focus={!hasFieldError}>
+    <StatusMessage
+      tone="error"
+      focus={!hasFieldError}
+      toast={hasFieldError ? undefined : errorMessage(error)}
+      toastKey={error}
+    >
       {errorMessage(error)}
     </StatusMessage>
   );

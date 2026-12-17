@@ -4,8 +4,25 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.3.0 (2026-12-17)
+
+Sin cambios en el contrato HTTP ni en la base de datos.
+
+### Agregado
+
+- Botón para mostrar u ocultar la contraseña en todos los campos de contraseña (`shared/ui/password-input.tsx`).
+- Aviso emergente (toast) cuando falla una acción de acceso, además del mensaje en la página (`shared/ui/toaster.tsx`). No se anuncia dos veces a los lectores de pantalla.
+- `scripts/check-version.mjs`: dice qué versión del componente tiene una app y cuál es la última publicada.
+
+### Corregido
+
+- La guarda de `E2E_PROJECT` resuelve las variables de `COMPOSE_PROJECT_NAME` en el `.env` y, si no puede, se niega a correr (el script borra volúmenes).
+- Los E2E eligen el correo más nuevo por fecha, sin depender del orden en que responde Mailpit.
+- La etapa `build` de los Dockerfiles ya no copia `e2e/`.
+
 ### Cambiado (importa al traerlo a una app existente)
 
+- `App.tsx` monta `<Toaster />`, `FormField` usa `PasswordInput` para `type="password"` y `texts.fields` suma `showPassword` y `hidePassword`.
 - El selector desplegable de tema se reemplaza por un botón de icono (sol o luna) arriba a la derecha que alterna claro y oscuro. Ya no existe la opción «Sistema»: sin elección guardada se sigue al sistema y, tras elegir, se guarda en `localStorage` (clave `theme`).
 - `ThemeSelect` (`shared/ui/theme-select.tsx`) pasa a `ThemeToggle` (`shared/ui/theme-toggle.tsx`) y `texts.theme` solo tiene `light` y `dark`, con el texto accesible de la acción. Los E2E ya no usan `selectOption` para el tema.
 

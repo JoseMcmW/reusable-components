@@ -19,7 +19,7 @@ export function ResendVerificationButton({ email }: { email: string }) {
   return (
     <div className="grid gap-3">
       {resend.error && (
-        <StatusMessage tone="error" focus>
+        <StatusMessage tone="error" focus toast={errorMessage(resend.error)} toastKey={resend.error}>
           {errorMessage(resend.error)}
         </StatusMessage>
       )}

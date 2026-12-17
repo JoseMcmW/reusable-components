@@ -45,7 +45,7 @@ export function VerifyEmailPage() {
     }
     return (
       <>
-        {wrongPassword ? <WrongPassword /> : <FormError error={error} />}
+        {wrongPassword ? <WrongPassword error={error} /> : <FormError error={error} />}
         <form
           noValidate
           className="grid gap-4"
@@ -76,10 +76,10 @@ export function VerifyEmailPage() {
   );
 }
 
-function WrongPassword() {
+function WrongPassword({ error }: { error: Error | null }) {
   return (
     <>
-      <StatusMessage tone="error" focus>
+      <StatusMessage tone="error" focus toast={texts.verification.wrongPassword} toastKey={error}>
         {texts.verification.wrongPassword}
       </StatusMessage>
       <p className="text-sm text-muted-foreground">

@@ -20,6 +20,8 @@ export const texts = {
     emailPlaceholder: 'vos@ejemplo.com',
     password: 'Contraseña',
     newPassword: 'Contraseña nueva',
+    showPassword: 'Mostrar contraseña',
+    hidePassword: 'Ocultar contraseña',
   },
   validation: {
     emailRequired: 'Ingresá tu email.',

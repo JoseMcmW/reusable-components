@@ -17,6 +17,7 @@ test('login: generic errors, cookie attributes, reload, guest-only pages and log
     await submitLogin(page, address, password);
     await expect(page.getByRole('alert')).toHaveText(texts.errors.INVALID_CREDENTIALS);
     await expect(page.getByRole('alert')).toBeFocused();
+    await expect(page.getByTestId('toast')).toHaveText(texts.errors.INVALID_CREDENTIALS);
   }
   await login(page, email);
   await expectSignedInAs(page, email);
