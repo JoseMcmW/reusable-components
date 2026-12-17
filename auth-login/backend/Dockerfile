@@ -28,7 +28,7 @@ CMD ["sh", "-c", "if [ ! -f backend/package.json ]; then echo 'Waiting: backend/
 
 # Full dependencies and compiled output. Also usable to run migrations.
 FROM base AS build
-COPY --from=workspace --exclude=backend --exclude=.squad --exclude=**/node_modules --exclude=**/dist --exclude=**/.env --exclude=**/.env.* . ./
+COPY --from=workspace --exclude=backend --exclude=e2e --exclude=.squad --exclude=**/node_modules --exclude=**/dist --exclude=**/.env --exclude=**/.env.* . ./
 COPY . ./backend/
 RUN npm ci --no-audit --no-fund
 RUN npm run build -w contract && npm run build -w backend

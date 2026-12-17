@@ -76,6 +76,16 @@ git merge component
 5. Resolvé los conflictos (aparecen donde vos y el componente cambiaron las mismas líneas). Si hay conflicto en `package-lock.json`, quedate con una de las dos versiones y corré `npm install`. Si borraste las páginas de ejemplo y el componente las cambió, confirmá el borrado con `git rm`.
 6. Revisá `docs/component/CHANGELOG.md`, aplicá migraciones nuevas y corré pruebas y E2E.
 
+### Saber si tu app está al día
+
+Desde `reusable-components\auth-login`:
+
+```powershell
+node scripts/check-version.mjs ..\..\mi-app
+```
+
+Compara la versión de `component-origin.json` de tu app con la última publicada (tags `auth-login-vX.Y.Z`). El paso 3 de arriba regenera ese archivo, así que la versión se actualiza sola al traer una nueva. Si la app se copió a mano y no lo tiene, crealo en su raíz con la versión que tiene: `{ "component": "auth-login", "version": "0.2.0" }`.
+
 ## 5. Una app que copió la 0.1.0 a mano
 
 No tiene rama `component`. Se puede construir la diferencia entre las dos versiones, ya renombrada, y aplicarla como un solo commit. Desde `reusable-components`, con `$work` en una carpeta vacía fuera de tus repositorios:

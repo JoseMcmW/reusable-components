@@ -13,12 +13,28 @@ const project = process.env.E2E_PROJECT || 'auth-login-e2e';
 const keep = process.argv.includes('--keep');
 const accounts = JSON.parse(readFileSync(new URL('./test-accounts.json', import.meta.url), 'utf8'));
 
+/** Resolves $VAR, ${VAR}, ${VAR:-default} and ${VAR-default}, as Compose does with .env. The shell wins over the file. */
+function expand(value, file, depth = 0) {
+  if (depth > 10) return value;
+  return value.replace(/\$(?:\{(\w+)(?:(:?-)([^}]*))?\}|(\w+))/g, (match, braced, operator, fallback, bare) => {
+    const found = process.env[braced ?? bare] ?? file[braced ?? bare];
+    if (operator && (found === undefined || (operator === ':-' && found === ''))) return expand(fallback, file, depth + 1);
+    return found === undefined ? match : expand(found, file, depth + 1);
+  });
+}
+
 // This script deletes the volumes of the project, so it must never point at an environment with data
 function developmentProjects() {
   const envFile = new URL('../.env', import.meta.url);
   // Windows editors may add a BOM, and some Node versions keep an inline comment as part of the value
   const env = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8').replace(/^\uFEFF/, '')) : {};
-  const fromFile = env.COMPOSE_PROJECT_NAME?.split('#')[0].replace(/["']/g, '').trim();
+  const raw = env.COMPOSE_PROJECT_NAME?.split('#')[0].replace(/["']/g, '').trim();
+  const fromFile = raw && expand(raw, env);
+  // Fails closed: without knowing the development project, nothing can be deleted safely
+  if (fromFile?.includes('$')) {
+    console.error(`Refusing to run: COMPOSE_PROJECT_NAME in .env could not be resolved ("${fromFile}"). Write its final value.`);
+    process.exit(1);
+  }
   return ['auth-login', fromFile, process.env.COMPOSE_PROJECT_NAME].filter(Boolean);
 }
 

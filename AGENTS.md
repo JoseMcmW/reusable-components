@@ -30,6 +30,7 @@ Desde `auth-login/`:
 - Seguí el contrato en `auth-login/.squad/contrato.md`; no inventes endpoints ni formas distintas.
 - No cambies el comportamiento de seguridad (sesión, CSRF, límites, roles) sin una decisión registrada y aprobada.
 - Comandos de la documentación en PowerShell.
+- Todo cambio en el código de un componente se anota en su changelog y sale con versión nueva: `version` de sus `package.json`, `CHANGELOG.md`, `CATALOG.md` y, tras el merge, el tag `<componente>-vX.Y.Z`. Sin eso, una app no puede saber si está al día.
 - Nunca subas secretos: `.env` está ignorado; usá `.env.example`.
 
 ## Flujo

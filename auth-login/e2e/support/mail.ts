@@ -9,20 +9,22 @@ export const subjects = {
   reset: mailTexts.passwordReset.subject,
 } as const;
 
-async function messagesTo(address: string): Promise<{ ID: string; Subject: string }[]> {
+async function messagesTo(address: string): Promise<{ ID: string; Subject: string; Created: string }[]> {
   const response = await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}`);
-  const body = (await response.json()) as { messages?: { ID: string; Subject: string }[] };
+  const body = (await response.json()) as { messages?: { ID: string; Subject: string; Created: string }[] };
   return body.messages ?? [];
 }
 
 /** Path of the newest link sent with that subject, once at least `count` of those messages have arrived. */
 export async function emailLink(address: string, subject: string, count = 1): Promise<string> {
-  let found: { ID: string }[] = [];
+  let found: { ID: string; Created: string }[] = [];
   await expect
     .poll(async () => (found = (await messagesTo(address)).filter((m) => m.Subject === subject)).length, {
       message: `${count} "${subject}" email(s) to ${address}`,
     })
     .toBeGreaterThanOrEqual(count);
+  // Mailpit does not promise an order
+  found.sort((a, b) => Date.parse(b.Created) - Date.parse(a.Created));
   const message = (await (await fetch(`${MAIL}/api/v1/message/${found[0]!.ID}`)).json()) as { Text: string };
   const url = new URL(/https?:\/\/\S+token=[\w-]+/.exec(message.Text)![0]);
   return url.pathname + url.search;

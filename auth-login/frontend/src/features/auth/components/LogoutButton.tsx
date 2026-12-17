@@ -14,7 +14,7 @@ export function LogoutButton(props: Props) {
   return (
     <>
       {logout.error && (
-        <StatusMessage tone="error" focus>
+        <StatusMessage tone="error" focus toast={errorMessage(logout.error)} toastKey={logout.error}>
           {errorMessage(logout.error)}
         </StatusMessage>
       )}
