@@ -175,7 +175,11 @@ Necesitan Docker y cualquier Node reciente en el host (el script no instala nada
 ```powershell
 node e2e/run.mjs           # o npm run test:e2e
 node e2e/run.mjs --keep    # deja el entorno levantado para investigar un fallo
+npm run test:e2e -- ui.spec.ts            # solo ese archivo
+npm run test:e2e -- session.spec.ts:87    # solo el test de esa línea
 ```
+
+Mientras queden tareas, para revalidar lo que falló alcanza con filtrar. Antes de abrir el PR, corré la suite completa.
 
 Levanta un proyecto Compose propio (`auth-login-e2e`, configurable con `E2E_PROJECT`; **borra sus contenedores y volúmenes**, por eso el script rechaza un nombre que no contenga `e2e` o que sea el del entorno de desarrollo: `auth-login` o tu `COMPOSE_PROJECT_NAME`), sin puertos en el host, aplica migraciones, crea dos admins de prueba (`e2e/test-accounts.json`) y corre dos suites en el contenedor de Playwright: `app` (sin Google) y `google` (flujo completo contra un proveedor OIDC falso, `e2e/support/fake-oidc.mjs`). Reportes en `e2e/playwright-report/`.
 
