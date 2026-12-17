@@ -44,6 +44,7 @@ test('the access pages work with the keyboard and focus is visible', async ({ pa
     googleButton(page),
     emailField(page),
     passwordField(page),
+    button(page, texts.fields.showPassword),
     link(page, texts.login.forgotPassword),
     link(page, texts.login.createAccount),
     button(page, texts.login.submit),
@@ -167,7 +168,7 @@ test('without a chosen theme the button follows the system while the page is ope
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(paths.login);
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
-  const icon = page.locator('button[aria-label] svg');
+  const icon = themeToggle(page).locator('svg');
   await expect(button(page, texts.theme.dark)).toBeVisible();
   const lightIcon = await icon.innerHTML();
 
