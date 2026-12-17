@@ -4,6 +4,14 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.3.1 (2026-12-17)
+
+Solo cambian las herramientas de prueba: la app es la misma que en la 0.3.0.
+
+### Agregado
+
+- `npm run test:e2e -- <archivo>[:línea]` corre solo esas pruebas E2E. Sin filtro sigue corriendo la suite completa, y un filtro que no coincide con ningún archivo es un error.
+
 ## 0.3.0 (2026-12-17)
 
 Sin cambios en el contrato HTTP ni en la base de datos.

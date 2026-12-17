@@ -1,16 +1,45 @@
 // Runs the E2E suite against a throwaway Compose environment. Only needs Docker and any recent Node on the
-// host. From auth-login/:  node e2e/run.mjs [--keep]
+// host. From auth-login/:  node e2e/run.mjs [--keep] [file[:line] ...]
+//   file[:line]  run only the matching test files (ui.spec.ts, session.spec.ts:87); without any, the whole suite
 //   E2E_PROJECT  Compose project name (default auth-login-e2e). Its containers and volumes are DELETED.
 //                It must contain "e2e" and differ from the development project.
 //   --keep       leave the environment running after the tests, to investigate a failure
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const project = process.env.E2E_PROJECT || 'auth-login-e2e';
-const keep = process.argv.includes('--keep');
+const args = process.argv.slice(2);
+const keep = args.includes('--keep');
+const filters = args.filter((arg) => arg !== '--keep').map((arg) => arg.replaceAll('\\', '/'));
+
+/** Filters of each suite. A filter that matches no file is an error: a typo must not end as a green run. */
+function selectTests() {
+  const selected = { app: [], google: [] };
+  for (const filter of filters) {
+    const path = filter.replace(/(:\d+)+$/, '');
+    let found = false;
+    for (const name of Object.keys(selected)) {
+      const files = readdirSync(new URL(`./tests/${name}/`, import.meta.url), { recursive: true })
+        .map((file) => `tests/${name}/${file.replaceAll('\\', '/')}`)
+        .filter((file) => file.endsWith('.spec.ts'));
+      if (!filter.startsWith('-') && path && files.some((file) => file === path || file.endsWith(`/${path}`))) {
+        selected[name].push(filter.replace(/^tests\/[^/]+\//, ''));
+        found = true;
+      }
+    }
+    if (!found) {
+      console.error(`No test file matches "${filter}". Use a file of e2e/tests/, for example: ui.spec.ts or session.spec.ts:87`);
+      process.exit(1);
+    }
+  }
+  return selected;
+}
+
+const selected = selectTests();
+const shouldRun = (name) => !filters.length || selected[name].length > 0;
 const accounts = JSON.parse(readFileSync(new URL('./test-accounts.json', import.meta.url), 'utf8'));
 
 /** Resolves $VAR, ${VAR}, ${VAR:-default} and ${VAR-default}, as Compose does with .env. The shell wins over the file. */
@@ -62,7 +91,7 @@ const up = (compose, ...services) =>
 
 const suite = (compose, name) =>
   docker(
-    [...compose, 'run', '--rm', '--build', '--no-deps', '-e', `SUITE=${name}`, 'e2e', 'npx', 'playwright', 'test', `--project=${name}`],
+    [...compose, 'run', '--rm', '--build', '--no-deps', '-e', `SUITE=${name}`, 'e2e', 'npx', 'playwright', 'test', `--project=${name}`, ...selected[name]],
     { allowFailure: true },
   );
 
@@ -86,12 +115,16 @@ try {
   up(base, 'db', 'mail', 'api', 'web');
   docker([...base, 'exec', '-T', 'api', 'npm', 'run', 'db:migrate', '-w', 'backend']);
   seedAdmins();
-  const app = suite(base, 'app');
-  // The API is recreated with the fake Google configured
-  up(withGoogle, 'api');
-  const google = suite(withGoogle, 'google');
-  passed = app && google;
-  console.log(`\nSuite app: ${app ? 'passed' : 'FAILED'}. Suite google: ${google ? 'passed' : 'FAILED'}.`);
+  const results = {};
+  if (shouldRun('app')) results.app = suite(base, 'app');
+  if (shouldRun('google')) {
+    // The API is recreated with the fake Google configured
+    up(withGoogle, 'api');
+    results.google = suite(withGoogle, 'google');
+  }
+  passed = Object.values(results).every(Boolean);
+  const summary = Object.entries(results).map(([name, ok]) => `Suite ${name}: ${ok ? 'passed' : 'FAILED'}.`);
+  console.log(`\n${summary.join(' ')}${filters.length ? ' (filtered run: not the whole suite)' : ''}`);
 } catch (error) {
   console.error(error.message);
 } finally {
