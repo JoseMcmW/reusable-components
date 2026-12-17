@@ -2,7 +2,7 @@
 - Proyecto: componente reusable `auth-login`
 - Versión de la skill: 3
 - Fase actual: terminado. Versión 0.2.0 publicada (tag `auth-login-v0.2.0`); la 0.1.0 salió con el tag `auth-login-v0.1.0` (609495d), T1 a T6 mergeadas (PR #1 a #6)
-- Mejoras: Jose informó el 2026-12-05 que las aplicó a la skill. El 2026-12-08 se migraron al personal brain (`dev-squad-improvements`, IMP-003 a IMP-028; 20 `done` por la skill 1.1.1 y 6 `open`) y se eliminó `mejoras-flujo.md`; `mejoras.md` tiene desde la versión 3 dos secciones, el buffer de la skill y «Del proyecto», ambas vacías
+- Mejoras: desde el 2026-12-17 se registran en el personal brain (`reusable-components-improvements`); este repo ya no tiene `.squad/mejoras.md`. Las de la skill, en `dev-squad-improvements`
 - Aprobaciones de PR: por comentario; Jose decidió no crear las GitHub Apps por ahora
 - PR de documentación: Jose informó que actualizó la skill para abaratarlos (sin verificar)
 - Limpieza: el 2026-12-05, con aprobación de Jose, se borraron `qa-e2e-JOS-8`, `qa-e2e-JOS-9` y los volúmenes, imágenes y red de Docker `auth-login-jos6*` y `qa6core-net`
@@ -10,7 +10,6 @@
 - Catálogo: `ubicaciones.md` de la skill ya apunta a `CATALOG.md` (verificado el 2026-12-05)
 - 0.2.0 publicada el 2026-12-07 (tag `auth-login-v0.2.0`, d3cd374; PR #9 y ajustes menores en PR #10, 2f796e6, que el tag no incluye; Reviewer y QA aprobaron por comentario): páginas con sesión y E2E con un solo punto de ajuste, tema claro/oscuro, textos centralizados, marca en `brand.ts`, `scripts/rename.mjs` y `docs/new-app.md`. Verificado: lint, typecheck, pruebas, build y E2E (app 27, google 13), y una copia renombrada con otro inicio. Sin verificar: integración con la app real de finanzas
 - Pendiente sin probar: Google con credenciales reales (las carga Jose en `.env`), SMTP real, HTTPS en producción
-- Posible 0.1.1: la guarda de `E2E_PROJECT` no expande variables del `.env`; la etapa `build` de los Dockerfiles copia `e2e/`; `mail.ts` asume el orden de Mailpit
 - Documentos: JOS-11 (PR #7) mergeado; JOS-12 actualiza este archivo desde una rama `docs/`
 - Equipo y proyecto de Linear: JOS, proyecto P-JOS-1 "auth-login". Estados `In QA` y `Ready to Merge` creados por Jose (verificado el 2026-12-05): usarlos en lugar de las etiquetas
 - Vía de GitHub: `gh` (cuenta JoseMcmW)
