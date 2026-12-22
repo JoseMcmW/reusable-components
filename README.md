@@ -1,6 +1,6 @@
 # reusable-components
 
-Private repository of ready-to-copy components for new apps. Each component lives in its own folder, with its own README (in Spanish), changelog and version.
+Public repository of ready-to-copy components for new apps. Each component lives in its own folder, with its own README (in Spanish), changelog and version.
 
 | Component | What it is |
 |---|---|
