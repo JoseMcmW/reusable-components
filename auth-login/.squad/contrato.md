@@ -254,7 +254,7 @@ El frontend llama siempre a rutas relativas `/api/...` (mismo origen): en desarr
 ## Carpetas y dueños
 
 ```
-reusable-components/                   (repo privado JoseMcmW/reusable-components)
+reusable-components/                   (repo público JoseMcmW/reusable-components)
 ├── .gitignore, .gitattributes         devops
 ├── CATALOG.md                         devops (T6)
 ├── .github/workflows/auth-login.yml   devops — corre solo si cambia auth-login/**

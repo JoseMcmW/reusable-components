@@ -1,5 +1,5 @@
 # reusable-components
-Repositorio privado de componentes listos para copiar a apps nuevas. Una carpeta por componente, con su README, changelog y versión (tags `<componente>-vX.Y.Z`). Hoy: `auth-login` (login con email y Google, sesión por cookie y roles; React + NestJS).
+Repositorio público de componentes listos para copiar a apps nuevas. Una carpeta por componente, con su README, changelog y versión (tags `<componente>-vX.Y.Z`). Hoy: `auth-login` (login con email y Google, sesión por cookie y roles; React + NestJS).
 
 ## Stack
 React 19, Vite 8, Tailwind 4 y shadcn/ui; NestJS 12 (ESM), Prisma 7 y PostgreSQL 18; esquemas Zod compartidos; Vitest, MSW y Playwright; Docker Compose; GitHub Actions. Node 26.14 (`auth-login/.nvmrc`), TypeScript 6 y npm workspaces. Versiones exactas en `auth-login/README.md` y `package-lock.json`.
