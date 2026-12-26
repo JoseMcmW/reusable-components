@@ -52,6 +52,8 @@ describe('VerifyEmailPage', () => {
     await submit(user, 'wrong-password');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(texts.verification.wrongPassword);
+    expect(screen.getByLabelText(texts.fields.password)).toHaveFocus();
+    expect(screen.getByLabelText(texts.fields.password)).toBeInvalid();
     expect(screen.getByText(texts.verification.wrongPasswordHelp)).toBeInTheDocument();
     await user.clear(screen.getByLabelText(texts.fields.password));
     await submit(user, 'my-secret-password');

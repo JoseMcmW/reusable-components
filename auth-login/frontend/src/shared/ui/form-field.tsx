@@ -3,10 +3,16 @@ import { Input } from './input';
 import { Label } from './label';
 import { PasswordInput } from './password-input';
 
-type Props = ComponentProps<typeof Input> & { label: string; error?: string; hint?: string };
+type Props = ComponentProps<typeof Input> & {
+  label: string;
+  error?: string;
+  hint?: string;
+  /** Announces the error as it appears, for one that arrives after the field may already have the focus. */
+  announce?: boolean;
+};
 
 /** Labelled input with its hint and error linked for assistive technology. */
-export function FormField({ label, error, hint, ...props }: Props) {
+export function FormField({ label, error, hint, announce = false, ...props }: Props) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -23,7 +29,7 @@ export function FormField({ label, error, hint, ...props }: Props) {
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-sm text-destructive">
+        <p id={errorId} role={announce ? 'alert' : undefined} className="text-sm text-destructive">
           {error}
         </p>
       )}

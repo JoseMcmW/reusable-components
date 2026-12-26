@@ -67,7 +67,7 @@ test('email verification: required to sign in, a wrong password keeps the link, 
   await passwordField(page).fill('wrong-password-000');
   await button(page, texts.verification.submit).click();
   await expect(page.getByRole('alert')).toContainText(texts.verification.wrongPassword);
-  await expect(page.getByRole('alert')).toBeFocused();
+  await expect(passwordField(page)).toBeFocused();
   await expect(link(page, texts.verification.recoverPassword)).toBeVisible();
   await passwordField(page).fill(PASSWORD);
   await button(page, texts.verification.submit).click();

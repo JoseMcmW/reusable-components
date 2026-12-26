@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
-import { button, createVerifiedUser, heading, login, newEmail, PASSWORD, submitLogin } from '../../support/app';
+import { button, createVerifiedUser, heading, login, newEmail, PASSWORD, passwordField, submitLogin } from '../../support/app';
 import { BASE, expect, newPage, nextIp, test, watchConsole } from '../../support/fixtures';
 import { expectSignedInAs, HOME_URL, logout } from '../../support/home';
 import { texts } from '../../support/texts';
@@ -16,7 +16,7 @@ test('login: generic errors, cookie attributes, reload, guest-only pages and log
     await page.goto('/login');
     await submitLogin(page, address, password);
     await expect(page.getByRole('alert')).toHaveText(texts.errors.INVALID_CREDENTIALS);
-    await expect(page.getByRole('alert')).toBeFocused();
+    await expect(passwordField(page)).toBeFocused();
     await expect(page.getByTestId('toast')).toHaveText(texts.errors.INVALID_CREDENTIALS);
   }
   await login(page, email);

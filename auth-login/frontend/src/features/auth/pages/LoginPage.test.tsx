@@ -5,6 +5,7 @@ import { apiError, mockUser } from '@/mocks/handlers';
 import { renderApp } from '@/test/render-app';
 import { api, recordRequests, server } from '@/test/server';
 import { paths } from '@/app/routes';
+import { getToast } from '@/shared/lib/toast';
 import { texts } from '@/shared/content/texts';
 import { findAdmin, findHome, findSignedInAs } from '@/test/pages';
 
@@ -84,12 +85,17 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('button', { name: texts.login.submitting })).toBeDisabled();
   });
 
-  it('reports wrong credentials and moves the focus to the message', async () => {
+  it('reports wrong credentials under the password and as a toast', async () => {
     await signIn('/login', 'user@example.com', 'wrong-password');
 
     const alert = await screen.findByRole('alert');
+    const password = screen.getByLabelText(texts.fields.password);
     expect(alert).toHaveTextContent(texts.errors.INVALID_CREDENTIALS);
-    expect(alert).toHaveFocus();
+    expect(password).toHaveAccessibleDescription(texts.errors.INVALID_CREDENTIALS);
+    expect(password).toHaveFocus();
+    expect(password).toBeInvalid();
+    expect(await email()).toBeInvalid();
+    expect(getToast()?.message).toBe(texts.errors.INVALID_CREDENTIALS);
   });
 
   it.each([

@@ -4,6 +4,15 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.3.2 (2026-12-26)
+
+Sin cambios en el contrato HTTP ni en la base de datos.
+
+### Cambiado
+
+- Cuando la API rechaza las credenciales (login) o la contraseña (verificación de email), el mensaje sale debajo del campo de contraseña y en el toast, ya no en un recuadro arriba del formulario, y el foco queda en la contraseña. En el login se marcan los dos campos y el texto sigue siendo genérico: no dice cuál está mal.
+- `FormField` acepta `announce`, para anunciar un error que llega después de enviar.
+
 ## 0.3.1 (2026-12-17)
 
 Solo cambian las herramientas de prueba: la app es la misma que en la 0.3.0.

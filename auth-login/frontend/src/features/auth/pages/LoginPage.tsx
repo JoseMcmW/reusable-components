@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router';
 import { paths } from '@/app/routes';
 import { isApiError } from '@/shared/lib/api-error';
+import { errorMessage } from '@/shared/lib/error-messages';
 import { FormField } from '@/shared/ui/form-field';
 import { PageHeading } from '@/shared/ui/page-heading';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -18,7 +19,7 @@ import { texts } from '@/shared/content/texts';
 export function LoginPage() {
   const [searchParams] = useSearchParams();
   const login = useLogin();
-  const { register, handleSubmit, formState, showFieldErrors } = useContractForm(loginSchema, {
+  const { register, handleSubmit, formState, showFieldErrors, rejectPassword } = useContractForm(loginSchema, {
     email: '',
     password: '',
   });
@@ -26,17 +27,25 @@ export function LoginPage() {
   const oauthError = login.isIdle ? oauthErrorMessage(searchParams.get('error')) : undefined;
   const unverifiedEmail = isApiError(login.error, 'EMAIL_NOT_VERIFIED') ? login.variables?.email : undefined;
 
+  // The API does not say which of the two is wrong, so both are marked and the message stays generic
+  const rejected = formState.errors.password?.type === 'rejected';
+
+  function onError(error: Error) {
+    if (isApiError(error, 'INVALID_CREDENTIALS')) rejectPassword(errorMessage(error));
+    else showFieldErrors(error);
+  }
+
   return (
     <>
       <PageHeading title={texts.login.title} description={texts.login.description} />
       {oauthError && <StatusMessage tone="error">{oauthError}</StatusMessage>}
-      <FormError error={login.error} />
+      {!isApiError(login.error, 'INVALID_CREDENTIALS') && <FormError error={login.error} />}
       {unverifiedEmail && <ResendVerificationButton key={unverifiedEmail} email={unverifiedEmail} />}
       <GoogleSignIn returnTo={safeReturnTo(searchParams.get('returnTo'))} />
       <form
         noValidate
         className="grid gap-4"
-        onSubmit={handleSubmit((values) => login.mutate(values, { onError: showFieldErrors }))}
+        onSubmit={handleSubmit((values) => login.mutate(values, { onError }))}
       >
         <FormField
           label={texts.fields.email}
@@ -44,6 +53,7 @@ export function LoginPage() {
           autoComplete="username"
           placeholder={texts.fields.emailPlaceholder}
           error={formState.errors.email?.message}
+          {...(rejected && { 'aria-invalid': true })}
           {...register('email')}
         />
         <FormField
@@ -51,6 +61,7 @@ export function LoginPage() {
           type="password"
           autoComplete="current-password"
           error={formState.errors.password?.message}
+          announce={rejected}
           {...register('password')}
         />
         <div className="flex flex-wrap justify-between gap-2">
