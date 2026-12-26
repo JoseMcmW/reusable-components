@@ -1,34 +1,38 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { texts } from '../content/texts';
 import { chooseTheme, effectiveTheme, storedTheme, type Theme } from '../theme/theme';
-import { Button } from './button';
+import { MoonIcon, SunIcon } from './icons';
 
-const icon = {
-  className: 'size-5',
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 2,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-  'aria-hidden': true,
-} as const;
-
-function SunIcon() {
-  return (
-    <svg {...icon}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-    </svg>
-  );
-}
-
-function MoonIcon() {
-  return (
-    <svg {...icon}>
-      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-    </svg>
-  );
+/**
+ * Paints the change as a circle that opens from the button. Where the browser cannot, or with reduced motion, it is
+ * applied at once.
+ */
+function reveal(button: HTMLElement, apply: () => void) {
+  const still = typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  if (still || typeof document.startViewTransition !== 'function') return apply();
+  const root = document.documentElement;
+  const { left, top, width, height } = button.getBoundingClientRect();
+  const x = left + width / 2;
+  const y = top + height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const motion = getComputedStyle(root);
+  root.dataset.theming = '';
+  const transition = document.startViewTransition(() => flushSync(apply));
+  transition.ready
+    .then(() =>
+      root.animate(
+        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        {
+          duration: parseFloat(motion.getPropertyValue('--dur-theme')),
+          easing: motion.getPropertyValue('--ease-enter').trim(),
+          pseudoElement: '::view-transition-new(root)',
+        },
+      ),
+    )
+    // Skipped by the browser (a hidden tab, a second press): the theme is already applied
+    .catch(() => undefined);
+  void transition.finished.finally(() => delete root.dataset.theming);
 }
 
 /**
@@ -52,19 +56,19 @@ export function ThemeToggle() {
   }, [chosen]);
 
   return (
-    <Button
+    <button
       type="button"
-      variant="outline"
-      size="icon-lg"
-      className="fixed top-4 right-4 z-10 size-10 bg-background text-foreground hover:bg-muted"
+      className="ui-theme ui-press"
       aria-label={texts.theme[next]}
-      onClick={() => {
-        chooseTheme(next);
-        setTheme(next);
-        setChosen(true);
-      }}
+      onClick={(event) =>
+        reveal(event.currentTarget, () => {
+          chooseTheme(next);
+          setTheme(next);
+          setChosen(true);
+        })
+      }
     >
       {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-    </Button>
+    </button>
   );
 }

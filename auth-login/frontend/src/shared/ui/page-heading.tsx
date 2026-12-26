@@ -5,7 +5,7 @@ export function PageHeading({ title, description }: { title: string; description
   return (
     <header className="grid gap-1">
       <title>{title}</title>
-      <h1 className="text-3xl font-bold">{title}</h1>
+      <h1 className="text-3xl leading-tight font-bold tracking-tight wrap-anywhere">{title}</h1>
       {description && <p className="text-sm wrap-anywhere text-muted-foreground">{description}</p>}
     </header>
   );

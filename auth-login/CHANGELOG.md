@@ -4,14 +4,26 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
-## 0.3.2 (2026-12-26)
+## 0.4.0 (2026-12-26)
 
-Sin cambios en el contrato HTTP ni en la base de datos.
+Cambia el aspecto de las pantallas de acceso. Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
 
 ### Cambiado
 
-- Cuando la API rechaza las credenciales (login) o la contraseña (verificación de email), el mensaje sale debajo del campo de contraseña y en el toast, ya no en un recuadro arriba del formulario, y el foco queda en la contraseña. En el login se marcan los dos campos y el texto sigue siendo genérico: no dice cuál está mal.
-- `FormField` acepta `announce`, para anunciar un error que llega después de enviar.
+- Nueva composición: una sola escena con la marca a un lado (lema grande y anillos de fondo que giran despacio) y el formulario en una tarjeta. En pantallas angostas, el logo y el nombre encabezan la tarjeta.
+- Campos de 52 px con icono, botones en forma de píldora, botón de Google con su logo y avisos con icono y fondo del tono.
+- El botón enviado conserva su tamaño y recupera el foco si la respuesta no lo lleva a otro lado.
+- El cambio de tema se abre en círculo desde el botón (View Transitions). Los bloques entran escalonados. Con movimiento reducido no se desplaza nada.
+- Los errores generales de la API salen solo en un toast, ya no también en un cartel. El toast se anuncia a los lectores de pantalla y dura 8 segundos en vez de 5. Siguen a la vista: email sin verificar, enlace vencido, correo enviado y errores de la vuelta de Google.
+- Cuando la API rechaza las credenciales (login) o la contraseña (verificación de email), el mensaje sale debajo del campo de contraseña y en el toast, y el foco queda en la contraseña. En el login se marcan los dos campos y el texto sigue siendo genérico: no dice cuál está mal. `FormField` acepta `announce`.
+- La contraseña nueva (registro y restablecimiento) muestra mientras se escribe si cumple el requisito.
+
+### Para apps que ya copiaron el componente
+
+- Los tokens y las propiedades de los componentes conservan sus nombres. Se suman tokens en `index.css` y las clases `ui-*`; `FormField` acepta `meets`.
+- `brand.ts` no cambia de forma. La imagen de `brand.logo` ahora acompaña al nombre (antes solo se veía en el panel lateral).
+- Archivos nuevos: `shared/ui/icons.tsx`, `brand-mark.tsx`, `error-toast.tsx` y `app/layouts/Motif.tsx`.
+- Si una pantalla propia dependía de que `FormError` dejara un cartel, ahora ese error va en el toast.
 
 ## 0.3.1 (2026-12-17)
 

@@ -1,10 +1,13 @@
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@auth-login/contract';
+import { passwordSchema, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@auth-login/contract';
 import { texts } from '@/shared/content/texts';
 
 // The schemas of the contract are the only validation rules; here they only get the texts of the interface.
 export { emailOnlySchema, loginSchema, registerSchema, resetPasswordSchema, verifyEmailSchema } from '@auth-login/contract';
 
 export const passwordHint = texts.validation.passwordHint(PASSWORD_MIN_LENGTH);
+
+/** Tells, while it is typed, whether a new password already satisfies the rule of the contract. */
+export const meetsPasswordRule = (value: string) => passwordSchema.safeParse(value).success;
 
 /** Used when the server rejects a field that the client considered valid. */
 export const invalidFieldMessages = {

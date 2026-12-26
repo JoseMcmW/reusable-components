@@ -1,7 +1,6 @@
-import { cn } from 'cn';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { showErrorToast } from '../lib/toast';
-import { Alert, AlertDescription } from './alert';
+import { AlertIcon, CheckIcon } from './icons';
 
 interface Props {
   tone: 'error' | 'success';
@@ -27,13 +26,15 @@ export function StatusMessage({ tone, focus = false, toast, toastKey, children }
   }, [toast, toastKey]);
 
   return (
-    <Alert
+    <div
       ref={ref}
       tabIndex={focus ? -1 : undefined}
       role={isError ? 'alert' : 'status'}
-      className={cn('px-3 py-2.5 wrap-anywhere', isError ? 'border-destructive/60' : 'border-success/60')}
+      data-tone={tone}
+      className="ui-notice"
     >
-      <AlertDescription className={isError ? 'text-destructive' : 'text-success'}>{children}</AlertDescription>
-    </Alert>
+      {isError ? <AlertIcon /> : <CheckIcon />}
+      <p className="min-w-0 self-center">{children}</p>
+    </div>
   );
 }

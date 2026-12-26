@@ -61,7 +61,6 @@ export function LoginPage() {
           type="password"
           autoComplete="current-password"
           error={formState.errors.password?.message}
-          announce={rejected}
           {...register('password')}
         />
         <div className="flex flex-wrap justify-between gap-2">

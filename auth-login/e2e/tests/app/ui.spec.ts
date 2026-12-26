@@ -23,7 +23,8 @@ const themeToggle = (page: Page) =>
 /** Colors transition when the theme or the hover state changes: wait a frame so they started, then until they end. */
 async function settled(page: Page) {
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-  await page.waitForFunction(() => document.getAnimations().length === 0);
+  // The background rings never stop: only the animations that end are waited for
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity));
 }
 
 async function showTheme(page: Page, theme: 'light' | 'dark') {
@@ -148,13 +149,14 @@ test('the theme follows the system until one is chosen, and the choice is rememb
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
   expect(await background()).toBe(light);
   await button(page, texts.theme.dark).click();
-  expect(await background()).toBe(dark);
+  // The change is drawn by a view transition: it lands a frame later
+  await expect.poll(background).toBe(dark);
   await page.reload();
   expect(await background()).toBe(dark);
   await expect(button(page, texts.theme.light)).toBeVisible();
 
   await button(page, texts.theme.light).click();
-  expect(await background()).toBe(light);
+  await expect.poll(background).toBe(light);
   await page.reload();
   expect(await background()).toBe(light);
   await expect(button(page, texts.theme.dark)).toBeVisible();

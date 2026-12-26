@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '@/test/render-app';
+import { expectToast } from '@/test/toast';
 import { texts } from '@/shared/content/texts';
 
 async function request(address: string) {
@@ -27,6 +28,6 @@ describe('ForgotPasswordPage', () => {
   it('reports the rate limit', async () => {
     await request('limited@example.com');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(texts.errors.RATE_LIMITED);
+    await expectToast(texts.errors.RATE_LIMITED);
   });
 });

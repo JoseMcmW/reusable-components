@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { useState, type ComponentProps } from 'react';
 import { texts } from '../content/texts';
 import { Button } from './button';
@@ -15,13 +16,13 @@ export function PasswordInput(props: ComponentProps<typeof Input>) {
         // While visible it is a text field: keep the browser from correcting or capitalizing it
         autoCapitalize="none"
         spellCheck={false}
-        className="pr-11"
+        className={cn('pr-13', props.className)}
       />
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="absolute inset-y-0 right-0 h-full w-10 text-muted-foreground"
+        className="absolute inset-y-0 right-1 my-auto size-11 text-muted-foreground"
         aria-label={visible ? texts.fields.hidePassword : texts.fields.showPassword}
         onClick={() => setVisible(!visible)}
       >

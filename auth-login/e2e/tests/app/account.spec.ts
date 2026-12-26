@@ -66,7 +66,7 @@ test('email verification: required to sign in, a wrong password keeps the link, 
   await expect(page).toHaveURL(/\/verify-email$/);
   await passwordField(page).fill('wrong-password-000');
   await button(page, texts.verification.submit).click();
-  await expect(page.getByRole('alert')).toContainText(texts.verification.wrongPassword);
+  await expect(page.getByTestId('toast')).toContainText(texts.verification.wrongPassword);
   await expect(passwordField(page)).toBeFocused();
   await expect(link(page, texts.verification.recoverPassword)).toBeVisible();
   await passwordField(page).fill(PASSWORD);
@@ -112,7 +112,7 @@ test('password recovery: same answer, the reset closes sessions, single-use link
   await expect(other).toHaveURL(/\/login/);
   await link(page, texts.links.signIn).click();
   await submitLogin(page, email, PASSWORD);
-  await expect(page.getByRole('alert')).toContainText(texts.errors.INVALID_CREDENTIALS);
+  await expect(page.getByTestId('toast')).toContainText(texts.errors.INVALID_CREDENTIALS);
   await login(page, email, next);
   await expectSignedInAs(page, email);
 

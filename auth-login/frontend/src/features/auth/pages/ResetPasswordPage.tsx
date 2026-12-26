@@ -10,7 +10,7 @@ import { LoginLink } from '../components/LoginLink';
 import { useResetPassword } from '../hooks/account';
 import { useContractForm } from '../hooks/useContractForm';
 import { useLinkToken } from '../hooks/useLinkToken';
-import { passwordHint, resetPasswordSchema } from '../schemas';
+import { meetsPasswordRule, passwordHint, resetPasswordSchema } from '../schemas';
 import { texts } from '@/shared/content/texts';
 
 export function ResetPasswordPage() {
@@ -65,6 +65,7 @@ export function ResetPasswordPage() {
           type="password"
           autoComplete="new-password"
           hint={passwordHint}
+          meets={meetsPasswordRule}
           error={formState.errors.password?.message}
           {...register('password')}
         />

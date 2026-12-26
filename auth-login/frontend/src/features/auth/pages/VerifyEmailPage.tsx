@@ -62,7 +62,6 @@ export function VerifyEmailPage() {
             autoComplete="current-password"
             hint={texts.verification.passwordHint}
             error={formState.errors.password?.message}
-            announce={formState.errors.password?.type === 'rejected'}
             {...register('password')}
           />
           {wrongPassword && <PasswordRecovery />}
