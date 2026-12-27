@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { paths } from '@/app/routes';
 import { isApiError } from '@/shared/lib/api-error';
 import { errorMessage } from '@/shared/lib/error-messages';
+import { showErrorToast } from '@/shared/lib/toast';
 import { FormField } from '@/shared/ui/form-field';
 import { PageHeading } from '@/shared/ui/page-heading';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -20,7 +21,7 @@ import { texts } from '@/shared/content/texts';
 export function LoginPage() {
   const [searchParams] = useSearchParams();
   const login = useLogin();
-  const { register, handleSubmit, formState, clearErrors, showFieldErrors, rejectPassword } = useContractForm(loginSchema, {
+  const { register, handleSubmit, formState, getValues, clearErrors, showFieldErrors, rejectPassword } = useContractForm(loginSchema, {
     email: '',
     password: '',
   });
@@ -33,9 +34,12 @@ export function LoginPage() {
   // The API does not say which of the two is wrong, so both are marked and the message stays generic
   const rejected = formState.errors.password?.type === 'rejected';
 
-  function onError(error: Error) {
-    if (isApiError(error, 'INVALID_CREDENTIALS')) rejectPassword(errorMessage(error));
-    else showFieldErrors(error);
+  function onError(error: Error, sent: { email: string; password: string }) {
+    if (!isApiError(error, 'INVALID_CREDENTIALS')) return showFieldErrors(error);
+    // Fields edited while waiting are a new attempt: the rejection is told, but not about them
+    const now = getValues();
+    if (now.email === sent.email && now.password === sent.password) rejectPassword(errorMessage(error));
+    else showErrorToast(errorMessage(error));
   }
 
   return (
@@ -48,7 +52,10 @@ export function LoginPage() {
       <form
         noValidate
         className="grid gap-4"
-        onSubmit={handleSubmit((values) => login.mutate(values, { onError }))}
+        onSubmit={handleSubmit((values) => {
+          const sent = getValues();
+          login.mutate(values, { onError: (error) => onError(error, sent) });
+        })}
       >
         <FormField
           label={texts.fields.email}

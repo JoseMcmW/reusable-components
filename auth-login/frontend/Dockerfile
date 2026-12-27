@@ -11,7 +11,7 @@ WORKDIR /app
 FROM base AS dev
 ENV NODE_ENV=development
 # Volume mount points must belong to the unprivileged user
-RUN mkdir -p node_modules frontend/node_modules contract/node_modules contract/dist \
+RUN mkdir -p node_modules frontend/node_modules contract/node_modules contract/dist backend/node_modules e2e/node_modules \
   && chown -R node:node /app
 USER node
 EXPOSE 5173

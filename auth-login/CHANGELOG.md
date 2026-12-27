@@ -4,6 +4,20 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.4.2 (2026-12-27)
+
+Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos. Cambian `compose.yaml` y los Dockerfiles: reconstruí las imágenes con `docker compose up -d --build`.
+
+### Cambiado
+
+- El toast también se cierra con Escape.
+
+### Corregido
+
+- `docker compose up` ya no falla con permisos cuando hay `node_modules` creados en la máquina.
+- Si el email o la contraseña se editan mientras el login está en curso, el rechazo sale solo en el toast, sin marcar lo nuevo.
+- Al cerrar el toast, el foco vuelve a su origen también después de cambiar de ventana.
+
 ## 0.4.1 (2026-12-27)
 
 Correcciones de las pantallas de acceso. Sin cambios en el contrato HTTP, la base de datos ni las rutas. Un texto nuevo: `common.closeNotice`.

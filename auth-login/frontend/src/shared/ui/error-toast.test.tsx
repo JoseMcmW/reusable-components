@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { texts } from '../content/texts';
@@ -52,5 +52,25 @@ test('closing it with the keyboard gives the focus back', () => {
   act(() => screen.getByRole('button', { name: texts.common.closeNotice }).focus());
 
   close();
+  expect(before).toHaveFocus();
+});
+
+test('Escape closes it, and gives the focus back if it had it', () => {
+  render(
+    <>
+      <button type="button">before</button>
+      {page(new Error('first'))}
+    </>,
+  );
+  const before = screen.getByRole('button', { name: 'before' });
+  const button = screen.getByRole('button', { name: texts.common.closeNotice });
+  act(() => before.focus());
+  act(() => button.focus());
+  // As when the window loses the focus and gets it back: no element to come from
+  act(() => button.blur());
+  act(() => button.focus());
+
+  act(() => void fireEvent.keyDown(button, { key: 'Escape' }));
+  expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
   expect(before).toHaveFocus();
 });

@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { dismissToast, getToast, subscribeToToast } from '../lib/toast';
 import { texts } from '../content/texts';
 import { AlertIcon, CloseIcon } from './icons';
@@ -9,25 +9,37 @@ import { AlertIcon, CloseIcon } from './icons';
  */
 export function Toaster() {
   const toast = useSyncExternalStore(subscribeToToast, getToast);
-  // Where the focus was before it entered the toast: closing removes the focused button from the page
-  const returnFocus = useRef<HTMLElement | null>(null);
+  const toastRef = useRef<HTMLDivElement>(null);
+  // Where the focus was before it entered a toast: closing removes the focused button from the page
+  const origin = useRef<{ toast: number; element: HTMLElement }>(null);
 
-  function close(event: MouseEvent<HTMLDivElement>) {
-    const hadFocus = event.currentTarget.contains(document.activeElement);
+  const close = useCallback(() => {
+    const hadFocus = toastRef.current?.contains(document.activeElement);
     dismissToast();
-    if (hadFocus) returnFocus.current?.focus();
-  }
+    if (hadFocus && origin.current?.toast === toast?.id) origin.current?.element.focus();
+  }, [toast]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) close();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [toast, close]);
 
   return (
     <div aria-live="assertive" aria-atomic="true" className="@container pointer-events-none fixed inset-x-4 bottom-4 z-20 grid justify-items-center">
       {toast && (
         <div
           key={toast.id}
+          ref={toastRef}
           data-testid="toast"
           onClick={close}
           onFocus={(event) => {
             const from = event.relatedTarget as HTMLElement | null;
-            if (!event.currentTarget.contains(from)) returnFocus.current = from;
+            // Without one, as when the window gets the focus back, the last known origin is kept
+            if (from && !event.currentTarget.contains(from)) origin.current = { toast: toast.id, element: from };
           }}
           className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] max-w-90 overflow-y-auto cursor-pointer items-start gap-3 rounded-2xl border border-destructive/50 bg-card px-4 py-3.5 text-sm shadow-xl wrap-anywhere"
         >
