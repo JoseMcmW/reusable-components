@@ -19,15 +19,26 @@ export function Toaster() {
     if (hadFocus && origin.current?.toast === toast?.id) origin.current?.element.focus();
   }, [toast]);
 
-  // The toast lies over the bottom of the page: on a small screen, index.css gives that room to scroll past it
+  // The toast lies over the bottom of the page. When a control reaches under it, index.css gives room to scroll past
   useLayoutEffect(() => {
     const element = toastRef.current;
     if (!element) return;
     const root = document.documentElement.style;
-    const reserve = () => root.setProperty('--toast-room', `${element.offsetHeight + 24}px`);
+    const reserve = () => {
+      const room = element.offsetHeight + 24;
+      const top = window.innerHeight - room;
+      const controls = [...document.querySelectorAll('main :is(a[href], button, input)')];
+      const covered = controls.some((control) => control.getBoundingClientRect().bottom + window.scrollY > top);
+      if (covered) root.setProperty('--toast-room', `${room}px`);
+      else root.removeProperty('--toast-room');
+    };
     reserve();
     window.addEventListener('resize', reserve);
+    // The page under the toast can change while it stays, such as with a message that appears under a field
+    const observer = 'ResizeObserver' in window ? new ResizeObserver(reserve) : undefined;
+    observer?.observe(document.body);
     return () => {
+      observer?.disconnect();
       window.removeEventListener('resize', reserve);
       root.removeProperty('--toast-room');
     };

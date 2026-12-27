@@ -4,7 +4,7 @@ import { useForm, type DefaultValues, type FieldValues, type Path } from 'react-
 import type { z } from 'zod';
 import { isApiError } from '@/shared/lib/api-error';
 import { errorMessage } from '@/shared/lib/error-messages';
-import { showErrorToast } from '@/shared/lib/toast';
+import { dismissToast, showErrorToast } from '@/shared/lib/toast';
 import { invalidFieldMessages, validationMessage } from '../schemas';
 
 /** React Hook Form validated by a schema of the contract, also able to show the rejections of the API. */
@@ -22,19 +22,21 @@ export function useContractForm<Input extends FieldValues, Output>(
   const edited = (field: string) => sent.current?.[field] !== form.getValues()[field as keyof Input];
   const [untold, setUntold] = useState<{ error: Error; message: string }>();
 
+  function dropPreviousNotice() {
+    dismissToast();
+    setUntold(undefined);
+  }
+
   /**
    * Like the one of React Hook Form, keeping what was sent. Any new attempt, also one the browser stops, drops the
    * toast of the previous one.
    */
   const handleSubmit = (onValid: (values: Output) => void) =>
-    form.handleSubmit(
-      (values) => {
-        sent.current = form.getValues();
-        setUntold(undefined);
-        onValid(values);
-      },
-      () => setUntold(undefined),
-    );
+    form.handleSubmit((values) => {
+      dropPreviousNotice();
+      sent.current = form.getValues();
+      onValid(values);
+    }, dropPreviousNotice);
 
   /**
    * Marks the fields the API rejected. An edited one is not marked, since it holds a new attempt. If that leaves no

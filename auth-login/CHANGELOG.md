@@ -10,8 +10,8 @@ Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
 
 ### Corregido
 
-- En pantallas chicas, lo que queda debajo del aviso se puede alcanzar desplazando la página o con el teclado.
-- Un nuevo intento frenado por la validación del navegador quita el aviso del rechazo anterior.
+- Cuando el aviso tapa un botón, un enlace o un campo, se puede alcanzar desplazando la página o con el teclado.
+- Un nuevo intento, también el frenado por la validación del navegador, quita cualquier aviso del anterior.
 - Un valor que el servidor rechazó por inválido tampoco se marca si se editó mientras la respuesta estaba en camino.
 - En Safari, el Escape que cancela una composición de texto (IME) no cierra el aviso.
 

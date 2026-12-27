@@ -200,6 +200,50 @@ test('a held Escape does not close a toast that appears under it', async ({ page
   await expect(toast(page)).toHaveCount(0);
 });
 
+test('an attempt the browser stops takes the toast of the previous one away', async ({ page }) => {
+  await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(paths.login);
+  await submitLogin(page, newEmail('nobody'), WRONG);
+  await expect(toast(page)).toBeVisible();
+
+  await passwordField(page).fill('');
+  await button(page, texts.login.submit).click();
+  await expect(toast(page)).toHaveCount(0);
+});
+
+for (const [width, height] of [
+  [760, 641],
+  [1280, 650],
+]) {
+  test(`at ${width}x${height}, tabbing to the submit button takes it out from under the toast`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
+    await page.goto(paths.login);
+    await submitLogin(page, newEmail('nobody'), WRONG);
+    await expect(toast(page)).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await passwordField(page).focus();
+    const submit = button(page, texts.login.submit);
+    for (let i = 0; i < 4 && !(await submit.evaluate((element) => element === document.activeElement)); i++) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(submit).toBeFocused();
+    const box = (await submit.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual((await toast(page).boundingBox())!.y);
+  });
+}
+
+test('a toast that covers nothing leaves the page as it was', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(paths.login);
+  await submitLogin(page, newEmail('nobody'), WRONG);
+  await expect(toast(page)).toBeVisible();
+
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(1200);
+});
+
 test('the waiting toast at 320 px does not keep the form out of reach', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const email = await createVerifiedUser(page, 'small');

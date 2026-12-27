@@ -155,6 +155,20 @@ describe('LoginPage', () => {
     expect(password()).toHaveAccessibleDescription(texts.validation.passwordRequired);
   });
 
+  it.each(['INTERNAL_ERROR', 'INVALID_CREDENTIALS'] as const)(
+    'drops the toast of %s when the browser stops the next attempt',
+    async (code) => {
+      server.use(http.post('*/api/auth/login', () => apiError(code)));
+      const { user } = await signIn('/login', 'user@example.com');
+      await expectToast(texts.errors[code]);
+
+      await user.clear(password());
+      await user.click(screen.getByRole('button', { name: texts.login.submit }));
+
+      await waitFor(() => expect(getToast()).toBeNull());
+    },
+  );
+
   it('does not mark a value the server rejected if it was edited meanwhile', async () => {
     let answer = () => {};
     const answered = new Promise<void>((resolve) => (answer = resolve));
