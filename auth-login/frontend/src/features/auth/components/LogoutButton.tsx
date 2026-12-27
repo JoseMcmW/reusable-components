@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { texts } from '@/shared/content/texts';
 import { errorMessage } from '@/shared/lib/error-messages';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { ErrorToast } from '@/shared/ui/error-toast';
 import { SubmitButton } from '@/shared/ui/submit-button';
 import { useLogout } from '../hooks/session';
 
@@ -13,11 +13,7 @@ export function LogoutButton(props: Props) {
 
   return (
     <>
-      {logout.error && (
-        <StatusMessage tone="error" focus toast={errorMessage(logout.error)} toastKey={logout.error}>
-          {errorMessage(logout.error)}
-        </StatusMessage>
-      )}
+      {logout.error && <ErrorToast error={logout.error} message={errorMessage(logout.error)} />}
       <SubmitButton
         {...props}
         type="button"

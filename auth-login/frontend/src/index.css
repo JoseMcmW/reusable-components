@@ -197,7 +197,9 @@
   }
   .ui-theme:hover { border-color: var(--theme-icon); }
 
-  .ui-notice { @apply flex items-start gap-3 rounded-2xl border p-4 text-sm wrap-anywhere; --tone: var(--success); }
+  .ui-notice { @apply flex flex-wrap items-start gap-3 rounded-2xl border p-[clamp(0.5rem,4vw,1rem)] text-sm wrap-anywhere; --tone: var(--success); }
+  /* With no room beside the icon, such as with large text on a small screen, the text goes below it */
+  .ui-notice > p { flex: 1 1 8rem; }
   .ui-notice[data-tone='error'] { --tone: var(--destructive); }
   .ui-notice {
     border-color: color-mix(in oklab, var(--tone) 45%, transparent);

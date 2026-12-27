@@ -11,15 +11,13 @@ type Props = ComponentProps<typeof Input> & {
   hint?: string;
   /** Turns the hint into a requirement, marked as met while what is typed satisfies it. */
   meets?: (value: string) => boolean;
-  /** Announces the error as it appears, for one that arrives after the field may already have the focus. */
-  announce?: boolean;
 };
 
 /** What the field holds, told by its type. */
 const icons: Partial<Record<string, typeof MailIcon>> = { email: MailIcon, password: LockIcon };
 
 /** Labelled input with its hint and error linked for assistive technology. */
-export function FormField({ label, error, hint, meets, announce = false, className, onChange, ...props }: Props) {
+export function FormField({ label, error, hint, meets, className, onChange, ...props }: Props) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -34,13 +32,14 @@ export function FormField({ label, error, hint, meets, announce = false, classNa
       <Label htmlFor={id} className="leading-snug font-semibold">
         {label}
       </Label>
-      <div className="relative grid">
-        {Icon && <Icon className="ui-field-icon" />}
+      <div className="@container relative grid">
+        {Icon && <Icon className="ui-field-icon @max-[14rem]:hidden" />}
         <Control
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
-          className={cn(Icon && 'pl-12', className)}
+          // A narrow field, such as with large text on a small screen, gives the room of the icon to what is typed
+          className={cn(Icon && '@min-[14rem]:pl-12', className)}
           {...props}
           onChange={(event) => {
             if (meets) setTyped(event.target.value);
@@ -59,7 +58,7 @@ export function FormField({ label, error, hint, meets, announce = false, classNa
         </p>
       )}
       {error && (
-        <p id={errorId} role={announce ? 'alert' : undefined} className="flex items-start gap-1.5 text-sm text-destructive">
+        <p id={errorId} className="flex items-start gap-1.5 text-sm text-destructive">
           <AlertIcon className="mt-0.5 size-4" />
           <span className="min-w-0">{error}</span>
         </p>
