@@ -1,3 +1,4 @@
+import { ErrorToast } from '@/shared/ui/error-toast';
 import { FormField } from '@/shared/ui/form-field';
 import { PageHeading } from '@/shared/ui/page-heading';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -12,7 +13,7 @@ import { texts } from '@/shared/content/texts';
 
 export function RegisterPage() {
   const registration = useRegister();
-  const { register, handleSubmit, formState, showFieldErrors } = useContractForm(registerSchema, {
+  const { register, handleSubmit, formState, showFieldErrors, untold } = useContractForm(registerSchema, {
     email: '',
     password: '',
   });
@@ -35,6 +36,7 @@ export function RegisterPage() {
     <>
       <PageHeading title={texts.register.title} description={texts.register.description} />
       <FormError error={registration.error} />
+      {untold && <ErrorToast {...untold} />}
       <form
         noValidate
         className="grid gap-4"

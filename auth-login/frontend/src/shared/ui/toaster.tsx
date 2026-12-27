@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { dismissToast, getToast, subscribeToToast } from '../lib/toast';
 import { texts } from '../content/texts';
 import { AlertIcon, CloseIcon } from './icons';
@@ -19,11 +19,27 @@ export function Toaster() {
     if (hadFocus && origin.current?.toast === toast?.id) origin.current?.element.focus();
   }, [toast]);
 
+  // The toast lies over the bottom of the page: on a small screen, index.css gives that room to scroll past it
+  useLayoutEffect(() => {
+    const element = toastRef.current;
+    if (!element) return;
+    const root = document.documentElement.style;
+    const reserve = () => root.setProperty('--toast-room', `${element.offsetHeight + 24}px`);
+    reserve();
+    window.addEventListener('resize', reserve);
+    return () => {
+      window.removeEventListener('resize', reserve);
+      root.removeProperty('--toast-room');
+    };
+  }, [toast]);
+
   useEffect(() => {
     if (!toast) return;
     const onKeyDown = (event: KeyboardEvent) => {
       // Not the Escape that cancels a composition (IME), nor the repeats of a held key
-      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && !event.repeat) close();
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
+      // Safari tells the Escape of a composition only by its key code
+      if (!event.isComposing && event.keyCode !== 229) close();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);

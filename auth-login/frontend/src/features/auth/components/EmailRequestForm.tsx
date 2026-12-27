@@ -1,5 +1,6 @@
 import type { UseMutationResult } from '@tanstack/react-query';
 import type { EmailOnlyInput } from '@auth-login/contract';
+import { ErrorToast } from '@/shared/ui/error-toast';
 import { FormField } from '@/shared/ui/form-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { SubmitButton } from '@/shared/ui/submit-button';
@@ -16,7 +17,7 @@ interface Props {
 
 /** Asks for an address to send a link to. The answer never reveals whether the account exists. */
 export function EmailRequestForm({ request, submitLabel, successMessage }: Props) {
-  const { register, handleSubmit, formState, showFieldErrors } = useContractForm(emailOnlySchema, { email: '' });
+  const { register, handleSubmit, formState, showFieldErrors, untold } = useContractForm(emailOnlySchema, { email: '' });
 
   if (request.isSuccess) {
     return (
@@ -33,6 +34,7 @@ export function EmailRequestForm({ request, submitLabel, successMessage }: Props
       onSubmit={handleSubmit((values) => request.mutate(values, { onError: showFieldErrors }))}
     >
       <FormError error={request.error} />
+      {untold && <ErrorToast {...untold} />}
       <FormField
         label={texts.fields.email}
         type="email"
