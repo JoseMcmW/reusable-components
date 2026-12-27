@@ -10,7 +10,7 @@ Correcciones de las pantallas de acceso. Sin cambios en el contrato HTTP, la bas
 
 ### Cambiado
 
-- El toast de un error general ya no se cierra solo: queda hasta que se cierra (clic o botón «Cerrar aviso», también con teclado), se reintenta o se cambia de pantalla. El de la contraseña rechazada sigue durando 8 segundos, porque el mensaje queda bajo el campo.
+- El toast de un error general ya no se cierra solo: queda hasta que se cierra (clic o botón «Cerrar aviso», también con teclado; el foco vuelve a donde estaba). Con pantalla chica y texto grande, entra completo, se reintenta o se cambia de pantalla. El de la contraseña rechazada sigue durando 8 segundos, porque el mensaje queda bajo el campo.
 - El botón de tema se desplaza con la página en lugar de quedar fijo, así no tapa el contenido.
 
 ### Corregido
