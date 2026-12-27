@@ -234,6 +234,21 @@ for (const [width, height] of [
   });
 }
 
+test('messages that appear under the fields while the toast waits also get room', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 684 });
+  await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(paths.login);
+  await submitLogin(page, newEmail('nobody'), WRONG);
+  await expect(toast(page)).toBeVisible();
+
+  await emailField(page).fill('');
+  await passwordField(page).fill('');
+  await expect(page.locator('[id$="-error"]')).toHaveCount(2);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const submit = (await button(page, texts.login.submit).boundingBox())!;
+  expect(submit.y + submit.height).toBeLessThanOrEqual((await toast(page).boundingBox())!.y);
+});
+
 test('a toast that covers nothing leaves the page as it was', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1200 });
   await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
