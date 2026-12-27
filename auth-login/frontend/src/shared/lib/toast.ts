@@ -1,4 +1,4 @@
-/** Message shown for a few seconds over the page. One at a time: a new one replaces the previous. */
+/** Message shown over the page. One at a time: a new one replaces the previous. */
 export interface Toast {
   id: number;
   message: string;
@@ -16,13 +16,20 @@ function set(toast: Toast | null) {
   listeners.forEach((listener) => listener());
 }
 
-export function showErrorToast(message: string) {
+/**
+ * With `persist` it stays until closed: for a message that is nowhere else, so nobody loses it for reading slowly
+ * (WCAG 2.2.1). Returns the id to dismiss that toast and no later one.
+ */
+export function showErrorToast(message: string, { persist = false } = {}) {
   clearTimeout(timer);
-  set({ id: ++nextId, message });
-  timer = setTimeout(dismissToast, TOAST_DURATION_MS);
+  const id = ++nextId;
+  set({ id, message });
+  if (!persist) timer = setTimeout(() => dismissToast(), TOAST_DURATION_MS);
+  return id;
 }
 
-export function dismissToast() {
+export function dismissToast(id?: number) {
+  if (id !== undefined && id !== current?.id) return;
   clearTimeout(timer);
   if (current) set(null);
 }

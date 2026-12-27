@@ -4,6 +4,25 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.4.1 (2026-12-27)
+
+Correcciones de las pantallas de acceso. Sin cambios en el contrato HTTP, la base de datos ni las rutas. Un texto nuevo: `common.closeNotice`.
+
+### Cambiado
+
+- El toast de un error general ya no se cierra solo: queda hasta que se cierra (clic o botón «Cerrar aviso», también con teclado; el foco vuelve a donde estaba), se reintenta o se cambia de pantalla. Con pantalla chica y texto grande, entra completo. El de la contraseña rechazada sigue durando 8 segundos, porque el mensaje queda bajo el campo.
+- El botón de tema se desplaza con la página en lugar de quedar fijo, así no tapa el contenido.
+
+### Corregido
+
+- En el login, corregir solo el email quita el error de la contraseña rechazada.
+- Al rechazarse las credenciales, el campo de email queda descrito por el mismo mensaje que la contraseña.
+
+### Pruebas
+
+- La verificación de email vuelve a comprobar que el mensaje sale bajo el campo.
+- Las dos pruebas E2E más largas tienen el triple de tiempo, para que no fallen con la máquina cargada.
+
 ## 0.4.0 (2026-12-26)
 
 Cambia el aspecto de las pantallas de acceso. Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.

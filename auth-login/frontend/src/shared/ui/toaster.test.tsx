@@ -1,10 +1,11 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { texts } from '../content/texts';
 import { dismissToast, showErrorToast, TOAST_DURATION_MS } from '../lib/toast';
 import { Toaster } from './toaster';
 
 afterEach(() => {
-  act(dismissToast);
+  act(() => dismissToast());
   vi.useRealTimers();
 });
 
@@ -13,8 +14,8 @@ test('shows the latest message and removes it after a while', () => {
   render(<Toaster />);
   expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
 
-  act(() => showErrorToast('first'));
-  act(() => showErrorToast('second'));
+  act(() => void showErrorToast('first'));
+  act(() => void showErrorToast('second'));
   expect(screen.getByTestId('toast')).toHaveTextContent('second');
 
   act(() => vi.advanceTimersByTime(TOAST_DURATION_MS));
@@ -26,6 +27,30 @@ test('is announced by a live region that is already in the page', () => {
   const region = document.querySelector('[aria-live="assertive"]');
   expect(region).toBeEmptyDOMElement();
 
-  act(() => showErrorToast('boom'));
+  act(() => void showErrorToast('boom'));
   expect(region).toHaveTextContent('boom');
+});
+
+test('a persistent one waits to be closed, with a button for the keyboard', () => {
+  vi.useFakeTimers();
+  render(<Toaster />);
+  act(() => void showErrorToast('boom', { persist: true }));
+
+  act(() => vi.advanceTimersByTime(TOAST_DURATION_MS * 10));
+  expect(screen.getByTestId('toast')).toHaveTextContent('boom');
+
+  act(() => screen.getByRole('button', { name: texts.common.closeNotice }).click());
+  expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+});
+
+test('dismissing by id leaves a newer toast alone', () => {
+  render(<Toaster />);
+  let first = 0;
+  act(() => {
+    first = showErrorToast('first', { persist: true });
+    showErrorToast('second', { persist: true });
+  });
+
+  act(() => dismissToast(first));
+  expect(screen.getByTestId('toast')).toHaveTextContent('second');
 });

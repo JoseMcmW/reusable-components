@@ -44,6 +44,7 @@ export const CheckIcon = icon(
     <path d="m8 12.5 2.8 2.8L16 9.5" />
   </>,
 );
+export const CloseIcon = icon(<path d="M6 6l12 12M18 6 6 18" />);
 export const CircleIcon = icon(<circle cx="12" cy="12" r="9" />);
 export const SunIcon = icon(
   <>

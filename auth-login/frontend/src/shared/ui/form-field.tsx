@@ -18,7 +18,8 @@ const icons: Partial<Record<string, typeof MailIcon>> = { email: MailIcon, passw
 
 /** Labelled input with its hint and error linked for assistive technology. */
 export function FormField({ label, error, hint, meets, className, onChange, ...props }: Props) {
-  const id = useId();
+  const generatedId = useId();
+  const id = props.id ?? generatedId;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const [typed, setTyped] = useState('');
