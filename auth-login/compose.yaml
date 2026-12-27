@@ -81,6 +81,9 @@ services:
       - api_backend_node_modules:/app/backend/node_modules
       - api_contract_node_modules:/app/contract/node_modules
       - api_contract_dist:/app/contract/dist
+      # Also the workspaces this service does not install: npm ci would try to delete the ones of the host
+      - api_frontend_node_modules:/app/frontend/node_modules
+      - api_e2e_node_modules:/app/e2e/node_modules
     depends_on:
       db:
         condition: service_healthy
@@ -111,6 +114,8 @@ services:
       - web_frontend_node_modules:/app/frontend/node_modules
       - web_contract_node_modules:/app/contract/node_modules
       - web_contract_dist:/app/contract/dist
+      - web_backend_node_modules:/app/backend/node_modules
+      - web_e2e_node_modules:/app/e2e/node_modules
     depends_on:
       api:
         condition: service_started
@@ -127,7 +132,11 @@ volumes:
   api_backend_node_modules:
   api_contract_node_modules:
   api_contract_dist:
+  api_frontend_node_modules:
+  api_e2e_node_modules:
   web_node_modules:
   web_frontend_node_modules:
   web_contract_node_modules:
   web_contract_dist:
+  web_backend_node_modules:
+  web_e2e_node_modules:

@@ -108,6 +108,26 @@ describe('LoginPage', () => {
     expect(await email()).toBeValid();
   });
 
+  it('does not mark an email edited while the answer was on its way', async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.post('*/api/auth/login', async () => {
+        await answered;
+        return apiError('INVALID_CREDENTIALS');
+      }),
+    );
+    const { user } = await signIn('/login', 'user@example.com');
+
+    await user.type(await email(), 'x');
+    answer();
+
+    await expectToast(texts.errors.INVALID_CREDENTIALS);
+    expect(await email()).toBeValid();
+    expect(password()).toBeValid();
+    expect(password()).not.toHaveAccessibleDescription();
+  });
+
   it('tells the rate limit, with the time to wait, in a toast', async () => {
     await signIn('/login', 'limited@example.com');
 

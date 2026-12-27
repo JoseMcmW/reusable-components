@@ -20,7 +20,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends procps \
   && rm -rf /var/lib/apt/lists/*
 # Volume mount points must belong to the unprivileged user
-RUN mkdir -p node_modules backend/node_modules contract/node_modules contract/dist \
+RUN mkdir -p node_modules backend/node_modules contract/node_modules contract/dist frontend/node_modules e2e/node_modules \
   && chown -R node:node /app
 USER node
 EXPOSE 3000
