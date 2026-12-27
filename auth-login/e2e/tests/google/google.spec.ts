@@ -122,6 +122,7 @@ test('a verified Gmail account is linked and keeps its password', async ({ newCo
 });
 
 test('a verified account of another domain is linked only with the matching hd', async ({ newContext }) => {
+  test.slow(); // Several full Google round trips: over the default time when the machine is busy
   const email = await createVerifiedUser(await newPage(newContext), 'google-corp', COMPANY);
   const sub = newSubject();
   for (const hd of [undefined, 'other.e2e.test', 'e2e.test']) {

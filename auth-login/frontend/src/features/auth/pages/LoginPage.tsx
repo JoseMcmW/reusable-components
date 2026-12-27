@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { paths } from '@/app/routes';
 import { isApiError } from '@/shared/lib/api-error';
@@ -19,10 +20,12 @@ import { texts } from '@/shared/content/texts';
 export function LoginPage() {
   const [searchParams] = useSearchParams();
   const login = useLogin();
-  const { register, handleSubmit, formState, showFieldErrors, rejectPassword } = useContractForm(loginSchema, {
+  const { register, handleSubmit, formState, clearErrors, showFieldErrors, rejectPassword } = useContractForm(loginSchema, {
     email: '',
     password: '',
   });
+
+  const passwordId = useId();
 
   const oauthError = login.isIdle ? oauthErrorMessage(searchParams.get('error')) : undefined;
   const unverifiedEmail = isApiError(login.error, 'EMAIL_NOT_VERIFIED') ? login.variables?.email : undefined;
@@ -53,10 +56,13 @@ export function LoginPage() {
           autoComplete="username"
           placeholder={texts.fields.emailPlaceholder}
           error={formState.errors.email?.message}
-          {...(rejected && { 'aria-invalid': true })}
-          {...register('email')}
+          // The message under the password is about both fields
+          {...(rejected && { 'aria-invalid': true, 'aria-describedby': `${passwordId}-error` })}
+          // Changing the email is a new attempt: the rejection of the password no longer applies
+          {...register('email', { onChange: () => rejected && clearErrors('password') })}
         />
         <FormField
+          id={passwordId}
           label={texts.fields.password}
           type="password"
           autoComplete="current-password"

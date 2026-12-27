@@ -8,6 +8,7 @@ export const texts = {
   common: {
     loading: 'Cargando…',
     retry: 'Reintentar',
+    closeNotice: 'Cerrar aviso',
     sending: 'Enviando…',
   },
   theme: {

@@ -191,7 +191,7 @@
   .ui-field:has([aria-invalid='true']) .ui-field-icon { color: var(--destructive); }
 
   .ui-theme {
-    @apply fixed top-4 right-4 z-10 grid size-11 cursor-pointer place-items-center rounded-2xl border bg-card;
+    @apply absolute top-4 right-4 z-10 grid size-11 cursor-pointer place-items-center rounded-2xl border bg-card;
     color: var(--theme-icon);
     border-color: var(--input);
   }

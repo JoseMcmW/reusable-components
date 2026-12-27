@@ -199,8 +199,13 @@ test('the theme button measures 20 px of icon and does not cover the content at 
     return { top: rect.top + window.scrollY, left: rect.left, right: rect.right };
   });
   expect(buttonBox).not.toBeNull();
-  // The button is fixed at the top: the content, at scroll 0, must start below it
+  // The button sits at the top of the page: the content must start below it
   expect(content.top).toBeGreaterThanOrEqual(buttonBox!.y + buttonBox!.height);
+  // It leaves with the page, so scrolled content never passes under it
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(0);
+  expect((await toggle.boundingBox())!.y).toBeCloseTo(buttonBox!.y - scrolled, 0);
 });
 
 async function expectNoHorizontalScroll(page: Page, name: string) {

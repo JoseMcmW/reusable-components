@@ -94,6 +94,18 @@ describe('LoginPage', () => {
     expect(password).toHaveFocus();
     expect(password).toBeInvalid();
     expect(await email()).toBeInvalid();
+    expect(await email()).toHaveAccessibleDescription(texts.errors.INVALID_CREDENTIALS);
+  });
+
+  it('drops the rejection when only the email is corrected', async () => {
+    const { user } = await signIn('/login', 'user@example.com', 'wrong-password');
+    await expectToast(texts.errors.INVALID_CREDENTIALS);
+
+    await user.type(await email(), 'x');
+
+    expect(password()).not.toHaveAccessibleDescription();
+    expect(password()).toBeValid();
+    expect(await email()).toBeValid();
   });
 
   it('tells the rate limit, with the time to wait, in a toast', async () => {

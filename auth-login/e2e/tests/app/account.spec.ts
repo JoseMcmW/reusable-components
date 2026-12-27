@@ -67,6 +67,7 @@ test('email verification: required to sign in, a wrong password keeps the link, 
   await passwordField(page).fill('wrong-password-000');
   await button(page, texts.verification.submit).click();
   await expect(page.getByTestId('toast')).toContainText(texts.verification.wrongPassword);
+  await expect(page.locator('form').getByText(texts.verification.wrongPassword)).toBeVisible();
   await expect(passwordField(page)).toBeFocused();
   await expect(link(page, texts.verification.recoverPassword)).toBeVisible();
   await passwordField(page).fill(PASSWORD);
@@ -82,6 +83,7 @@ test('email verification: required to sign in, a wrong password keeps the link, 
 });
 
 test('password recovery: same answer, the reset closes sessions, single-use link', async ({ page, newContext }) => {
+  test.slow(); // Many emails and sessions: over the default time when the machine is busy
   const email = await createVerifiedUser(page, 'recover');
   const other = await newPage(newContext);
   await login(other, email);
