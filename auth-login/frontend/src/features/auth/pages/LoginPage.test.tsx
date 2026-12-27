@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockUser } from '@/mocks/handlers';
 import { renderApp } from '@/test/render-app';
+import { expectToast } from '@/test/toast';
 import { api, recordRequests, server } from '@/test/server';
 import { paths } from '@/app/routes';
 import { texts } from '@/shared/content/texts';
@@ -84,21 +85,28 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('button', { name: texts.login.submitting })).toBeDisabled();
   });
 
-  it('reports wrong credentials and moves the focus to the message', async () => {
+  it('reports wrong credentials under the password and as a toast', async () => {
     await signIn('/login', 'user@example.com', 'wrong-password');
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(texts.errors.INVALID_CREDENTIALS);
-    expect(alert).toHaveFocus();
+    await expectToast(texts.errors.INVALID_CREDENTIALS);
+    const password = screen.getByLabelText(texts.fields.password);
+    expect(password).toHaveAccessibleDescription(texts.errors.INVALID_CREDENTIALS);
+    expect(password).toHaveFocus();
+    expect(password).toBeInvalid();
+    expect(await email()).toBeInvalid();
   });
 
-  it.each([
-    ['limited@example.com', `${texts.errors.RATE_LIMITED} ${texts.retryHint.minutes(2)}`],
-    ['unverified@example.com', texts.errors.EMAIL_NOT_VERIFIED],
-  ])('translates the error for %s', async (address, message) => {
-    await signIn('/login', address);
+  it('tells the rate limit, with the time to wait, in a toast', async () => {
+    await signIn('/login', 'limited@example.com');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    await expectToast(`${texts.errors.RATE_LIMITED} ${texts.retryHint.minutes(2)}`);
+    expect(await screen.findByRole('button', { name: texts.login.submit })).toHaveFocus();
+  });
+
+  it('keeps in the page that the email is not verified, next to the way out', async () => {
+    await signIn('/login', 'unverified@example.com');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(texts.errors.EMAIL_NOT_VERIFIED);
   });
 
   it('offers to resend the link to an unverified account', async () => {

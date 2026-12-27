@@ -4,7 +4,7 @@ export interface Toast {
   message: string;
 }
 
-export const TOAST_DURATION_MS = 5000;
+export const TOAST_DURATION_MS = 8000;
 
 let current: Toast | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;

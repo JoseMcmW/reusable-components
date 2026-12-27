@@ -38,9 +38,9 @@ Después, arrancá como indica el [README](../README.md#instalación-y-arranque)
 | Ruta del inicio (por ejemplo `/dashboard`) | `paths.home` en `frontend/src/app/routes.ts` |
 | Cierre de sesión | `<LogoutButton />`, de `@/features/auth`, donde quieras |
 | Cómo lo reconocen los E2E | `e2e/support/home.ts` |
-| Nombre, panel lateral y logo | `frontend/src/shared/content/brand.ts` |
+| Nombre, lema y logo | `frontend/src/shared/content/brand.ts` (la imagen va en `frontend/public/`) |
 | Textos, tono e idioma | `frontend/src/shared/content/texts.ts` y `backend/src/modules/mail/templates/texts.ts` |
-| Colores de ambos temas | tokens en `frontend/src/index.css` |
+| Color de la marca (`--primary`) y colores de ambos temas | tokens en `frontend/src/index.css` |
 
 Al reemplazar las páginas de ejemplo, borrá `features/home/` (con sus pruebas) y `e2e/tests/app/example-home.spec.ts`, y quitá de `texts.ts` los bloques `home` y `admin` cuando `e2e/support/home.ts` ya no los use. Las pruebas de acceso no usan tus páginas: montan las de reemplazo de `frontend/src/test/pages.tsx`.
 

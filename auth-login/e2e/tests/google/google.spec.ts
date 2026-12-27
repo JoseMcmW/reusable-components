@@ -152,7 +152,7 @@ test('an unverified account is taken over: password and pending link stop workin
 
   await attacker.goto('/login');
   await submitLogin(attacker, email, PASSWORD);
-  await expect(attacker.getByRole('alert')).toHaveText(texts.errors.INVALID_CREDENTIALS);
+  await expect(attacker.getByTestId('toast')).toHaveText(texts.errors.INVALID_CREDENTIALS);
   await submitVerification(attacker, pending);
   await expect(attacker.getByText(texts.verification.invalidLink)).toBeVisible();
 });

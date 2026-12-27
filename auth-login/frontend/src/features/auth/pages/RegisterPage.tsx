@@ -7,7 +7,7 @@ import { LoginLink } from '../components/LoginLink';
 import { ResendVerificationButton } from '../components/ResendVerificationButton';
 import { useRegister } from '../hooks/account';
 import { useContractForm } from '../hooks/useContractForm';
-import { passwordHint, registerSchema } from '../schemas';
+import { meetsPasswordRule, passwordHint, registerSchema } from '../schemas';
 import { texts } from '@/shared/content/texts';
 
 export function RegisterPage() {
@@ -53,6 +53,7 @@ export function RegisterPage() {
           type="password"
           autoComplete="new-password"
           hint={passwordHint}
+          meets={meetsPasswordRule}
           error={formState.errors.password?.message}
           {...register('password')}
         />

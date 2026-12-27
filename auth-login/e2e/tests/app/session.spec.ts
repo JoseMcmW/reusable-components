@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
-import { button, createVerifiedUser, heading, login, newEmail, PASSWORD, submitLogin } from '../../support/app';
+import { button, createVerifiedUser, heading, login, newEmail, PASSWORD, passwordField, submitLogin } from '../../support/app';
 import { BASE, expect, newPage, nextIp, test, watchConsole } from '../../support/fixtures';
 import { expectSignedInAs, HOME_URL, logout } from '../../support/home';
 import { texts } from '../../support/texts';
@@ -15,8 +15,8 @@ test('login: generic errors, cookie attributes, reload, guest-only pages and log
   ] as const) {
     await page.goto('/login');
     await submitLogin(page, address, password);
-    await expect(page.getByRole('alert')).toHaveText(texts.errors.INVALID_CREDENTIALS);
-    await expect(page.getByRole('alert')).toBeFocused();
+    await expect(passwordField(page)).toHaveAccessibleDescription(texts.errors.INVALID_CREDENTIALS);
+    await expect(passwordField(page)).toBeFocused();
     await expect(page.getByTestId('toast')).toHaveText(texts.errors.INVALID_CREDENTIALS);
   }
   await login(page, email);
@@ -128,7 +128,7 @@ test('a deleted CSRF cookie is renewed; rate limit and network errors are report
   const email = await createVerifiedUser(page, 'csrf');
   await page.goto('/login');
   await submitLogin(page, email, 'wrong-password-000');
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByTestId('toast')).toBeVisible();
   await page.context().clearCookies({ name: 'csrf' });
   await submitLogin(page, email, PASSWORD);
   await expectSignedInAs(page, email);
@@ -140,7 +140,7 @@ test('a deleted CSRF cookie is renewed; rate limit and network errors are report
     await submitLogin(page, email, 'wrong-password-000');
     await answered;
   }
-  await expect(page.getByRole('alert')).toContainText(texts.errors.RATE_LIMITED);
+  await expect(page.getByTestId('toast')).toContainText(texts.errors.RATE_LIMITED);
 
   await page.route('**/api/auth/me', (route) => route.abort());
   await page.goto('/');

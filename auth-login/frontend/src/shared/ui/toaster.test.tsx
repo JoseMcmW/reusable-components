@@ -21,8 +21,11 @@ test('shows the latest message and removes it after a while', () => {
   expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
 });
 
-test('is not announced a second time to screen readers', () => {
+test('is announced by a live region that is already in the page', () => {
   render(<Toaster />);
+  const region = document.querySelector('[aria-live="assertive"]');
+  expect(region).toBeEmptyDOMElement();
+
   act(() => showErrorToast('boom'));
-  expect(screen.getByTestId('toast').parentElement).toHaveAttribute('aria-hidden', 'true');
+  expect(region).toHaveTextContent('boom');
 });

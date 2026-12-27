@@ -1,4 +1,5 @@
 import { errorMessage } from '@/shared/lib/error-messages';
+import { ErrorToast } from '@/shared/ui/error-toast';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { SubmitButton } from '@/shared/ui/submit-button';
 import { useResendVerification } from '../hooks/account';
@@ -18,11 +19,7 @@ export function ResendVerificationButton({ email }: { email: string }) {
 
   return (
     <div className="grid gap-3">
-      {resend.error && (
-        <StatusMessage tone="error" focus toast={errorMessage(resend.error)} toastKey={resend.error}>
-          {errorMessage(resend.error)}
-        </StatusMessage>
-      )}
+      {resend.error && <ErrorToast error={resend.error} message={errorMessage(resend.error)} />}
       <SubmitButton
         type="button"
         variant="outline"

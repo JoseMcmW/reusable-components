@@ -7,6 +7,7 @@ import { texts } from '@/shared/content/texts';
 import { findSignedInAs } from '@/test/pages';
 import { renderApp } from '@/test/render-app';
 import { api, server } from '@/test/server';
+import { expectToast } from '@/test/toast';
 
 const button = () => screen.findByRole('button', { name: texts.session.logout });
 
@@ -30,7 +31,7 @@ describe('LogoutButton', () => {
 
     await user.click(await button());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(texts.errors.INTERNAL_ERROR);
+    await expectToast(texts.errors.INTERNAL_ERROR);
     expect(location()).toBe(paths.home);
   });
 });

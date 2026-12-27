@@ -17,7 +17,7 @@ import { texts } from '@/shared/content/texts';
 export function VerifyEmailPage() {
   const token = useLinkToken();
   const verification = useVerifyEmail();
-  const { register, handleSubmit, formState, showFieldErrors } = useContractForm(verifyEmailSchema, {
+  const { register, handleSubmit, formState, showFieldErrors, rejectPassword } = useContractForm(verifyEmailSchema, {
     token,
     password: '',
   });
@@ -30,6 +30,11 @@ export function VerifyEmailPage() {
     !!formState.errors.token ||
     isApiError(error, 'INVALID_OR_EXPIRED_TOKEN') ||
     (isApiError(error, 'VALIDATION_ERROR') && !error.details.some(({ path }) => path === 'password'));
+
+  function onError(error: Error) {
+    if (isApiError(error, 'INVALID_CREDENTIALS')) rejectPassword(texts.verification.wrongPassword);
+    else showFieldErrors(error);
+  }
 
   function content() {
     if (isBadLink) return <InvalidLink />;
@@ -45,11 +50,11 @@ export function VerifyEmailPage() {
     }
     return (
       <>
-        {wrongPassword ? <WrongPassword error={error} /> : <FormError error={error} />}
+        {!wrongPassword && <FormError error={error} />}
         <form
           noValidate
           className="grid gap-4"
-          onSubmit={handleSubmit((values) => verification.mutate(values, { onError: showFieldErrors }))}
+          onSubmit={handleSubmit((values) => verification.mutate(values, { onError }))}
         >
           <FormField
             label={texts.fields.password}
@@ -59,6 +64,7 @@ export function VerifyEmailPage() {
             error={formState.errors.password?.message}
             {...register('password')}
           />
+          {wrongPassword && <PasswordRecovery />}
           <SubmitButton pending={verification.isPending} pendingLabel={texts.verification.submitting}>
             {texts.verification.submit}
           </SubmitButton>
@@ -76,19 +82,16 @@ export function VerifyEmailPage() {
   );
 }
 
-function WrongPassword({ error }: { error: Error | null }) {
+function PasswordRecovery() {
   return (
-    <>
-      <StatusMessage tone="error" focus toast={texts.verification.wrongPassword} toastKey={error}>
-        {texts.verification.wrongPassword}
-      </StatusMessage>
+    <div className="grid gap-1">
       <p className="text-sm text-muted-foreground">
         {texts.verification.wrongPasswordHelp}
       </p>
       <Link className="text-link justify-self-start" to={paths.forgotPassword}>
         {texts.verification.recoverPassword}
       </Link>
-    </>
+    </div>
   );
 }
 

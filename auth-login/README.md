@@ -1,4 +1,4 @@
-# auth-login 0.2.0
+# auth-login 0.4.0
 
 Login listo para copiar a una app nueva, para no volver a planificarlo ni programarlo:
 
@@ -277,10 +277,13 @@ El envío se hace después de responder, en una cola en memoria, sin reintentos:
 
 | Qué | Dónde |
 |---|---|
-| Nombre, título, panel lateral y logo | `frontend/src/shared/content/brand.ts` (el logo va en `frontend/public/`) |
+| Nombre, título, lema y logo (la imagen) | `frontend/src/shared/content/brand.ts` (la imagen va en `frontend/public/`; sin ella se dibuja una marca con el color principal) |
 | Textos de la interfaz, tono e idioma | `frontend/src/shared/content/texts.ts` |
 | Textos de los correos | `backend/src/modules/mail/templates/texts.ts` (el diseño, en `auth-emails.ts`) |
-| Colores de ambos temas, radios, tipografía y punto de quiebre | tokens en `frontend/src/index.css` |
+| Color de la marca, colores de ambos temas, radios, tipografía y punto de quiebre | tokens en `frontend/src/index.css` (`--primary` es el color de la marca) |
+| Tiempos y curva de las animaciones | `--ease-enter`, `--dur-enter`, `--dur-theme`, `--stagger`, `--press-scale` y `--press-dur` en `frontend/src/index.css` |
+| Aspecto de botones, campos, avisos y tarjeta | clases `ui-*` en `frontend/src/index.css` |
+| Composición de las pantallas de acceso | `frontend/src/app/layouts/PublicLayout.tsx`, `BrandPanel.tsx` y `Motif.tsx` (los anillos del fondo) |
 | Páginas con sesión, incluida la de inicio | `frontend/src/app/private-pages.tsx` |
 | Ruta del inicio | `paths.home` en `frontend/src/app/routes.ts`; si no es `/`, `/` redirige ahí |
 | Cierre de sesión | `<LogoutButton />` de `@/features/auth`, en el lugar que quieras |

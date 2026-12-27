@@ -3,8 +3,10 @@ import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { apiError } from '@/mocks/handlers';
 import { renderApp } from '@/test/render-app';
+import { expectToast } from '@/test/toast';
 import { recordRequests, server } from '@/test/server';
 import { texts } from '@/shared/content/texts';
+import { passwordHint } from '../schemas';
 
 async function submit(address: string, password: string) {
   const app = renderApp('/register');
@@ -51,7 +53,18 @@ describe('RegisterPage', () => {
 
     await submit('new@example.com', 'a'.repeat(12));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(texts.errors.INTERNAL_ERROR);
+    await expectToast(texts.errors.INTERNAL_ERROR);
     expect(screen.getByLabelText(texts.fields.email)).toHaveValue('new@example.com');
+  });
+
+  it('marks the password requirement as met while it is typed', async () => {
+    const { user } = renderApp('/register');
+    const password = await screen.findByLabelText(texts.fields.password);
+    const requirement = screen.getByText(passwordHint);
+
+    await user.type(password, 'too-short');
+    expect(requirement).toHaveAttribute('data-met', 'false');
+    await user.type(password, '-and-now-long');
+    expect(requirement).toHaveAttribute('data-met', 'true');
   });
 });
