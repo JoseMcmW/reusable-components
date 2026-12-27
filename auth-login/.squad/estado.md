@@ -1,7 +1,7 @@
 # Estado
 - Proyecto: componente reusable `auth-login`
 - Versión de la skill: 3
-- Fase actual: 0.4.0 (rediseño de las pantallas de acceso) en revisión, PR #24. Última publicada: 0.3.1 (2026-12-17, JOS-105, tag `auth-login-v0.3.1`); anteriores: 0.3.0 (JOS-104, PR #20, `auth-login-v0.3.0`), 0.2.0 (`auth-login-v0.2.0`) y 0.1.0 (`auth-login-v0.1.0`). La 0.3.0 se mergeó por decisión de Jose con 41/42 E2E en la última corrida completa: `session.spec.ts:87` falló por `ENOMEM` del host y había pasado en la corrida anterior
+- Fase actual: terminado. Versión 0.4.0 (2026-12-27, PR #24, tag `auth-login-v0.4.0`): rediseño de las pantallas de acceso y errores en cada campo; la 0.3.2 (PR #23, cerrado) no se publicó y va incluida. Se mergeó por decisión de Jose con Reviewer aprobado y E2E 42/42 sobre 60ff290; el QA aprobó el commit anterior (969d453) y no se repitió. Anteriores: 0.3.1 (2026-12-17, JOS-105, tag `auth-login-v0.3.1`); anteriores: 0.3.0 (JOS-104, PR #20, `auth-login-v0.3.0`), 0.2.0 (`auth-login-v0.2.0`) y 0.1.0 (`auth-login-v0.1.0`). La 0.3.0 se mergeó por decisión de Jose con 41/42 E2E en la última corrida completa: `session.spec.ts:87` falló por `ENOMEM` del host y había pasado en la corrida anterior
 - Mejoras: desde el 2026-12-17 se registran en el personal brain (`reusable-components-improvements`); este repo ya no tiene `.squad/mejoras.md`. Las de la skill, en `dev-squad-improvements`
 - Aprobaciones de PR: por comentario; Jose decidió no crear las GitHub Apps por ahora
 - PR de documentación: Jose informó que actualizó la skill para abaratarlos (sin verificar)
