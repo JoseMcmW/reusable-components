@@ -6,6 +6,7 @@ import { renderApp } from '@/test/render-app';
 import { expectToast } from '@/test/toast';
 import { api, recordRequests, server } from '@/test/server';
 import { paths } from '@/app/routes';
+import { getToast } from '@/shared/lib/toast';
 import { texts } from '@/shared/content/texts';
 import { findAdmin, findHome, findSignedInAs } from '@/test/pages';
 
@@ -108,7 +109,7 @@ describe('LoginPage', () => {
     expect(await email()).toBeValid();
   });
 
-  it('does not mark an email edited while the answer was on its way', async () => {
+  it.each(['email', 'password'])('does not mark an edited %s while the answer was on its way', async (edited) => {
     let answer = () => {};
     const answered = new Promise<void>((resolve) => (answer = resolve));
     server.use(
@@ -119,13 +120,18 @@ describe('LoginPage', () => {
     );
     const { user } = await signIn('/login', 'user@example.com');
 
-    await user.type(await email(), 'x');
+    await user.type(edited === 'email' ? await email() : password(), 'x');
     answer();
 
     await expectToast(texts.errors.INVALID_CREDENTIALS);
     expect(await email()).toBeValid();
     expect(password()).toBeValid();
     expect(password()).not.toHaveAccessibleDescription();
+
+    // That toast belongs to the attempt: trying again takes it away
+    server.use(http.post('*/api/auth/login', () => delay('infinite')));
+    await user.click(screen.getByRole('button', { name: texts.login.submit }));
+    await waitFor(() => expect(getToast()).toBeNull());
   });
 
   it('tells the rate limit, with the time to wait, in a toast', async () => {

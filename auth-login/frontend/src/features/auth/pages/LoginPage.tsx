@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { paths } from '@/app/routes';
 import { isApiError } from '@/shared/lib/api-error';
 import { errorMessage } from '@/shared/lib/error-messages';
-import { showErrorToast } from '@/shared/lib/toast';
+import { ErrorToast } from '@/shared/ui/error-toast';
 import { FormField } from '@/shared/ui/form-field';
 import { PageHeading } from '@/shared/ui/page-heading';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -21,7 +21,7 @@ import { texts } from '@/shared/content/texts';
 export function LoginPage() {
   const [searchParams] = useSearchParams();
   const login = useLogin();
-  const { register, handleSubmit, formState, getValues, clearErrors, showFieldErrors, rejectPassword } = useContractForm(loginSchema, {
+  const { register, handleSubmit, formState, getValues, clearErrors, showFieldErrors, rejectPassword, untold } = useContractForm(loginSchema, {
     email: '',
     password: '',
   });
@@ -35,11 +35,8 @@ export function LoginPage() {
   const rejected = formState.errors.password?.type === 'rejected';
 
   function onError(error: Error, sent: { email: string; password: string }) {
-    if (!isApiError(error, 'INVALID_CREDENTIALS')) return showFieldErrors(error);
-    // Fields edited while waiting are a new attempt: the rejection is told, but not about them
-    const now = getValues();
-    if (now.email === sent.email && now.password === sent.password) rejectPassword(errorMessage(error));
-    else showErrorToast(errorMessage(error));
+    if (isApiError(error, 'INVALID_CREDENTIALS')) rejectPassword(error, errorMessage(error), sent);
+    else showFieldErrors(error);
   }
 
   return (
@@ -47,6 +44,7 @@ export function LoginPage() {
       <PageHeading title={texts.login.title} description={texts.login.description} />
       {oauthError && <StatusMessage tone="error">{oauthError}</StatusMessage>}
       {!isApiError(login.error, 'INVALID_CREDENTIALS') && <FormError error={login.error} />}
+      {untold && untold.error === login.error && <ErrorToast {...untold} />}
       {unverifiedEmail && <ResendVerificationButton key={unverifiedEmail} email={unverifiedEmail} />}
       <GoogleSignIn returnTo={safeReturnTo(searchParams.get('returnTo'))} />
       <form

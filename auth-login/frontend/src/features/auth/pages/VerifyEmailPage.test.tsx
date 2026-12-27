@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { apiError } from '@/mocks/handlers';
 import { renderApp } from '@/test/render-app';
 import { expectToast } from '@/test/toast';
 import { recordRequests, server } from '@/test/server';
@@ -63,6 +64,26 @@ describe('VerifyEmailPage', () => {
     await submit(user, 'my-secret-password');
     expect(await screen.findByText(texts.verification.success)).toBeInTheDocument();
     expect(location()).toBe('/verify-email');
+  });
+
+  it('does not mark a password edited while the answer was on its way', async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.post('*/api/auth/email/verify', async () => {
+        await answered;
+        return apiError('INVALID_CREDENTIALS');
+      }),
+    );
+    const { user } = renderApp('/verify-email?token=valid-token');
+    await submit(user, 'wrong-password');
+
+    await user.type(screen.getByLabelText(texts.fields.password), 'x');
+    answer();
+
+    await expectToast(texts.verification.wrongPassword);
+    expect(screen.getByLabelText(texts.fields.password)).toBeValid();
+    expect(screen.getByText(texts.verification.wrongPasswordHelp)).toBeInTheDocument();
   });
 
   it('links to password recovery after a wrong password', async () => {

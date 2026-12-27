@@ -4,6 +4,16 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.4.3 (2026-12-27)
+
+Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
+
+### Corregido
+
+- En la verificación de email, como en el login, editar mientras la respuesta está en camino ya no marca lo nuevo.
+- En ese caso, el aviso del rechazo queda hasta que se cierra, se reintenta o se cambia de pantalla, porque el mensaje no está en otro lado.
+- Escape no cierra el aviso si cancela una composición de texto (IME) o si la tecla queda apretada.
+
 ## 0.4.2 (2026-12-27)
 
 Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos. Cambian `compose.yaml` y los Dockerfiles: reconstruí las imágenes con `docker compose up -d --build`.

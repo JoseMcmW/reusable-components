@@ -74,3 +74,40 @@ test('Escape closes it, and gives the focus back if it had it', () => {
   expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
   expect(before).toHaveFocus();
 });
+
+test('Escape from elsewhere closes it without moving the focus', () => {
+  render(
+    <>
+      <input aria-label="field" />
+      {page(new Error('first'))}
+    </>,
+  );
+  const field = screen.getByRole('textbox', { name: 'field' });
+  act(() => field.focus());
+
+  act(() => void fireEvent.keyDown(field, { key: 'Escape' }));
+  expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+  expect(field).toHaveFocus();
+});
+
+test.each([
+  ['a composition', { isComposing: true }],
+  ['a held key', { repeat: true }],
+])('the Escape of %s leaves it open', (_name, init) => {
+  render(page(new Error('first')));
+
+  act(() => void fireEvent.keyDown(document.body, { key: 'Escape', ...init }));
+  expect(screen.getByTestId('toast')).toBeInTheDocument();
+});
+
+test('an Escape that something else already took leaves it open', () => {
+  render(
+    <>
+      <input aria-label="field" onKeyDown={(event) => event.preventDefault()} />
+      {page(new Error('first'))}
+    </>,
+  );
+
+  act(() => void fireEvent.keyDown(screen.getByRole('textbox', { name: 'field' }), { key: 'Escape' }));
+  expect(screen.getByTestId('toast')).toBeInTheDocument();
+});

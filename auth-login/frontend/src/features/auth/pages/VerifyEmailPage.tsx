@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { paths } from '@/app/routes';
 import { isApiError } from '@/shared/lib/api-error';
+import { ErrorToast } from '@/shared/ui/error-toast';
 import { FormField } from '@/shared/ui/form-field';
 import { PageHeading } from '@/shared/ui/page-heading';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -17,7 +18,7 @@ import { texts } from '@/shared/content/texts';
 export function VerifyEmailPage() {
   const token = useLinkToken();
   const verification = useVerifyEmail();
-  const { register, handleSubmit, formState, showFieldErrors, rejectPassword } = useContractForm(verifyEmailSchema, {
+  const { register, handleSubmit, formState, getValues, showFieldErrors, rejectPassword, untold } = useContractForm(verifyEmailSchema, {
     token,
     password: '',
   });
@@ -31,8 +32,8 @@ export function VerifyEmailPage() {
     isApiError(error, 'INVALID_OR_EXPIRED_TOKEN') ||
     (isApiError(error, 'VALIDATION_ERROR') && !error.details.some(({ path }) => path === 'password'));
 
-  function onError(error: Error) {
-    if (isApiError(error, 'INVALID_CREDENTIALS')) rejectPassword(texts.verification.wrongPassword);
+  function onError(error: Error, sent: { token: string; password: string }) {
+    if (isApiError(error, 'INVALID_CREDENTIALS')) rejectPassword(error, texts.verification.wrongPassword, sent);
     else showFieldErrors(error);
   }
 
@@ -51,10 +52,14 @@ export function VerifyEmailPage() {
     return (
       <>
         {!wrongPassword && <FormError error={error} />}
+        {untold && untold.error === error && <ErrorToast {...untold} />}
         <form
           noValidate
           className="grid gap-4"
-          onSubmit={handleSubmit((values) => verification.mutate(values, { onError }))}
+          onSubmit={handleSubmit((values) => {
+            const sent = getValues();
+            verification.mutate(values, { onError: (error) => onError(error, sent) });
+          })}
         >
           <FormField
             label={texts.fields.password}
