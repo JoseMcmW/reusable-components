@@ -22,7 +22,8 @@ export function Toaster() {
   useEffect(() => {
     if (!toast) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) close();
+      // Not the Escape that cancels a composition (IME), nor the repeats of a held key
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && !event.repeat) close();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
