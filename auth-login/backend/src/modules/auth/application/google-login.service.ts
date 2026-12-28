@@ -1,12 +1,15 @@
 import { emailSchema } from '@auth-login/contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { BackgroundTasks } from '../../../common/background/background-tasks.js';
 import { safeEquals, sha256Base64Url } from '../../../common/crypto/tokens.js';
 import type { Env } from '../../../config/env.schema.js';
+import { AuthMailer } from '../../mail/application/auth-mailer.js';
 import { OAuthAccountRepository } from '../data/oauth-account.repository.js';
 import { SessionRepository } from '../data/session.repository.js';
 import { type Transaction, TransactionRunner } from '../data/transaction.js';
 import { UserRepository } from '../data/user.repository.js';
+import { AuthEvents } from './auth-events.js';
 import { type GoogleIdentity, GoogleOidcPort } from './google-oidc.port.js';
 import { isGoogleEnabled } from './google-settings.js';
 import { OneTimeTokenService } from './one-time-token.service.js';
@@ -32,6 +35,13 @@ export type GoogleErrorCode =
 function isAuthoritativeFor(email: string, hostedDomain: string | undefined): boolean {
   const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase();
   return domain === 'gmail.com' || domain === hostedDomain?.toLowerCase();
+}
+
+interface SignIn {
+  userId: string;
+  sessionToken: string;
+  /** Set when this sign-in linked Google to an account that already existed. */
+  linked?: { email: string; claimed: boolean };
 }
 
 class GoogleRejection extends Error {
@@ -73,10 +83,13 @@ export class GoogleLoginService {
     private readonly sessions: SessionService,
     private readonly tokens: OneTimeTokenService,
     private readonly transactions: TransactionRunner,
+    private readonly mailer: AuthMailer,
+    private readonly background: BackgroundTasks,
+    private readonly events: AuthEvents,
     config: ConfigService<Env, true>,
   ) {
     this.enabled = isGoogleEnabled(config);
-    this.appUrl = config.get('APP_URL', { infer: true }).replace(/\/+$/, '');
+    this.appUrl = config.get('APP_URL', { infer: true });
   }
 
   async start(returnTo: unknown): Promise<GoogleStart> {
@@ -104,7 +117,9 @@ export class GoogleLoginService {
       }
       const { codeVerifier, state, nonce, returnTo } = pending;
       const identity = await this.google.exchangeCode({ query, codeVerifier, state, nonce });
-      const sessionToken = await this.signIn(identity);
+      const { userId, sessionToken, linked } = await this.signIn(identity);
+      if (linked) this.reportLink(userId, linked);
+      this.events.record('login_succeeded', userId);
       if (previousToken) await this.sessions.revoke(previousToken);
       return { redirectUrl: `${this.appUrl}${returnTo}`, sessionToken };
     } catch (error) {
@@ -118,13 +133,13 @@ export class GoogleLoginService {
   }
 
   /** Applies the linking rules of the contract and opens the session. */
-  private async signIn({ subject, email, emailVerified, hostedDomain }: GoogleIdentity): Promise<string> {
+  private async signIn({ subject, email, emailVerified, hostedDomain }: GoogleIdentity): Promise<SignIn> {
     // A linked account is recognized by its subject, whatever its email is now
     const linked = await this.accounts.findByProviderAccount(PROVIDER, subject);
     if (linked) {
       return this.transactions.run(async (tx) => {
         await this.users.lock(linked.userId, tx);
-        return this.sessions.open(linked.userId, tx);
+        return { userId: linked.userId, sessionToken: await this.sessions.open(linked.userId, tx) };
       });
     }
 
@@ -139,28 +154,47 @@ export class GoogleLoginService {
       );
       if (created) {
         await this.accounts.create({ userId: created.id, provider: PROVIDER, providerAccountId: subject }, tx);
-        return this.sessions.open(created.id, tx);
+        return { userId: created.id, sessionToken: await this.sessions.open(created.id, tx) };
       }
       const existing = await this.users.findByEmail(address, tx);
       if (!existing) throw new Error('The account disappeared while linking it');
-      await this.link(existing.id, subject, isAuthoritativeFor(address, hostedDomain), tx);
-      return this.sessions.open(existing.id, tx);
+      const outcome = await this.link(existing.id, subject, isAuthoritativeFor(address, hostedDomain), tx);
+      return {
+        userId: existing.id,
+        sessionToken: await this.sessions.open(existing.id, tx),
+        linked: outcome === 'unchanged' ? undefined : { email: address, claimed: outcome === 'claimed' },
+      };
     });
   }
 
-  private async link(userId: string, subject: string, authoritative: boolean, tx: Transaction): Promise<void> {
+  private async link(
+    userId: string,
+    subject: string,
+    authoritative: boolean,
+    tx: Transaction,
+  ): Promise<'unchanged' | 'linked' | 'claimed'> {
     await this.users.lock(userId, tx);
     const current = await this.accounts.findByUser(userId, PROVIDER, tx);
     if (current) {
       if (current.providerAccountId !== subject) throw new GoogleRejection('google_account_conflict');
-      return; // Linked meanwhile by a concurrent request
+      return 'unchanged'; // Linked meanwhile by a concurrent request
     }
     // Read under the lock: it may have been verified meanwhile
     const user = await this.users.findById(userId, tx);
-    if (!user?.emailVerifiedAt) await this.takeOver(userId, tx);
+    const claimed = !user?.emailVerifiedAt;
+    if (claimed) await this.takeOver(userId, tx);
     // The owner proved the email here: only whoever runs that mail may add another way in
     else if (!authoritative) throw new GoogleRejection('google_link_requires_password');
     await this.accounts.create({ userId, provider: PROVIDER, providerAccountId: subject }, tx);
+    return claimed ? 'claimed' : 'linked';
+  }
+
+  /** There is a new way into the account: its owner is told by email. */
+  private reportLink(userId: string, { email, claimed }: NonNullable<SignIn['linked']>): void {
+    this.events.record(claimed ? 'google_claimed' : 'google_linked', userId);
+    this.background.run('google linked notice', () =>
+      claimed ? this.mailer.sendGoogleClaimed(email) : this.mailer.sendGoogleLinked(email),
+    );
   }
 
   /**

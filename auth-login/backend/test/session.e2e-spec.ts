@@ -111,6 +111,30 @@ describe('login, session and logout (H3)', () => {
     expect(await sessionsOf(after.id)).toHaveLength(1);
   });
 
+  it('deletes the expired sessions of the user on the next login, and only those', async () => {
+    const user = await ctx.createUser();
+    const bystander = await ctx.createUser();
+    await ctx.signedIn(user.email);
+    await ctx.signedIn(bystander.email);
+    const [active] = await sessionsOf(user.id);
+    const expired = { expiresAt: new Date(Date.now() - 1) };
+    const idle = { expiresAt: new Date(Date.now() + 60_000), lastSeenAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) };
+    await ctx.prisma.session.createMany({
+      data: [
+        { userId: user.id, tokenHash: `expired-${user.id}`, ...expired },
+        { userId: user.id, tokenHash: `idle-${user.id}`, ...idle },
+        { userId: bystander.id, tokenHash: `expired-${bystander.id}`, ...expired },
+      ],
+    });
+
+    await ctx.signedIn(user.email);
+
+    const left = await sessionsOf(user.id);
+    expect(left).toHaveLength(2);
+    expect(left.map(({ tokenHash }) => tokenHash)).toContain(active!.tokenHash);
+    expect(await sessionsOf(bystander.id)).toHaveLength(2);
+  });
+
   it('GET /auth/me returns the user of the cookie', async () => {
     const user = await ctx.createUser();
     const client = await ctx.signedIn(user.email);

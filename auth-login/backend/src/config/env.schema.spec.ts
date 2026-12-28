@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseEnv } from './env.schema.js';
+import { isPublishedSecret, parseEnv } from './env.schema.js';
 
 const valid = {
   NODE_ENV: 'development',
@@ -12,6 +13,10 @@ const valid = {
   SMTP_SECURE: 'false',
   MAIL_FROM: 'App <no-reply@example.com>',
 };
+
+const example = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
+/** Value of a variable in the published template. */
+const exampleOf = (name: string) => new RegExp(`^${name}=(.+?)\\r?$`, 'm').exec(example)![1]!;
 
 describe('parseEnv', () => {
   it('converts types and applies the defaults of the contract', () => {
@@ -42,11 +47,42 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...valid, [name]: '' })).toThrow(`- ${name}: is required`);
   });
 
-  it('requires secure cookies in production', () => {
-    expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(
-      '- COOKIE_SECURE: must be true when NODE_ENV=production',
-    );
-    expect(parseEnv({ ...valid, NODE_ENV: 'production', COOKIE_SECURE: 'true' }).COOKIE_SECURE).toBe(true);
+  describe('in production', () => {
+    const production = {
+      ...valid,
+      NODE_ENV: 'production',
+      APP_URL: 'https://app.example.com',
+      COOKIE_SECURE: 'true',
+      TRUST_PROXY: '1',
+    };
+    const google = { GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' };
+    const httpRedirect = { GOOGLE_REDIRECT_URI: 'http://app.example.com/api/auth/google/callback' };
+
+    it('accepts a safe configuration, also with the redirect URI of the example while Google is off', () => {
+      expect(parseEnv(production)).toMatchObject({ COOKIE_SECURE: true, TRUST_PROXY: 1 });
+      expect(parseEnv({ ...production, ...httpRedirect }).GOOGLE_CLIENT_ID).toBeUndefined();
+    });
+
+    it.each([
+      ['COOKIE_SECURE: must be true', { COOKIE_SECURE: 'false' }],
+      ['COOKIE_SECRET: must not be the value of .env.example', { COOKIE_SECRET: exampleOf('COOKIE_SECRET') }],
+      ['APP_URL: must use https', { APP_URL: 'http://app.example.com' }],
+      ['GOOGLE_REDIRECT_URI: must use https', { ...google, ...httpRedirect }],
+      ['TRUST_PROXY: must be false or a number of hops', { TRUST_PROXY: 'true' }],
+    ])('rejects %s', (problem, unsafe) => {
+      expect(() => parseEnv({ ...production, ...unsafe })).toThrow(`- ${problem} when NODE_ENV=production`);
+      expect(() => parseEnv({ ...valid, ...unsafe })).not.toThrow();
+    });
+  });
+
+  it('recognizes the published administrator password', () => {
+    expect(isPublishedSecret(exampleOf('ADMIN_PASSWORD'))).toBe(true);
+    expect(isPublishedSecret('correct horse battery')).toBe(false);
+  });
+
+  it('removes the final slash of APP_URL', () => {
+    expect(parseEnv({ ...valid, APP_URL: 'http://localhost:5173/' }).APP_URL).toBe('http://localhost:5173');
+    expect(parseEnv({ ...valid, APP_URL: 'http://localhost/base//' }).APP_URL).toBe('http://localhost/base');
   });
 
   it.each([

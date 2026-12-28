@@ -9,6 +9,8 @@ export const errorCodeSchema = z.enum([
   'CSRF_INVALID',
   'FORBIDDEN',
   'NOT_FOUND',
+  'PAYLOAD_TOO_LARGE',
+  'UNSUPPORTED_MEDIA_TYPE',
   'RATE_LIMITED',
   'INTERNAL_ERROR',
 ]);

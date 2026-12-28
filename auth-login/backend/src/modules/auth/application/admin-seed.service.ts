@@ -1,5 +1,7 @@
 import { emailSchema, passwordSchema } from '@auth-login/contract';
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { type Env, isPublishedSecret } from '../../../config/env.schema.js';
 import { SessionRepository } from '../data/session.repository.js';
 import { TransactionRunner } from '../data/transaction.js';
 import { UserRepository } from '../data/user.repository.js';
@@ -18,6 +20,7 @@ export class AdminSeedService {
     private readonly tokens: OneTimeTokenService,
     private readonly transactions: TransactionRunner,
     private readonly hasher: PasswordHasher,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async ensureAdmin(rawEmail: string, rawPassword: string): Promise<AdminSeedOutcome> {
@@ -50,7 +53,10 @@ export class AdminSeedService {
     });
   }
 
-  private hashPassword(rawPassword: string): Promise<string> {
+  private async hashPassword(rawPassword: string): Promise<string> {
+    if (this.config.get('NODE_ENV', { infer: true }) === 'production' && isPublishedSecret(rawPassword)) {
+      throw new Error('ADMIN_PASSWORD must not be the value of .env.example when NODE_ENV=production');
+    }
     return this.hasher.hash(passwordSchema.parse(rawPassword));
   }
 }

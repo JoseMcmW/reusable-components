@@ -49,6 +49,24 @@ describe('API core', () => {
     await server().get('/api/health').expect(200, { status: 'ok' });
   });
 
+  it('GET /api/health answers 503 while the database does not', async () => {
+    const { PrismaService } = await import('../src/common/prisma/prisma.service.js');
+    const query = vi.spyOn(app.get(PrismaService), '$queryRaw');
+
+    query.mockRejectedValueOnce(new Error('connection refused'));
+    await server().get('/api/health').expect(503, { status: 'unavailable' });
+    // Never settles, like an unreachable host
+    query.mockReturnValueOnce(new Promise(() => undefined) as never);
+    await server().get('/api/health').expect(503, { status: 'unavailable' });
+
+    query.mockRestore();
+    await server().get('/api/health').expect(200, { status: 'ok' });
+  });
+
+  it.each(['/api/health', '/api/missing'])('%s forbids guessing the content type', async (path) => {
+    expect((await server().get(path)).headers['x-content-type-options']).toBe('nosniff');
+  });
+
   it('exposes the converted configuration', () => {
     const config = app.get<ConfigService<Env, true>>(ConfigService);
 
@@ -71,16 +89,17 @@ describe('API core', () => {
   });
 
   it.each([
-    ['malformed JSON', '{"email":'],
-    ['a body that is too large', JSON.stringify({ value: 'a'.repeat(200_000) })],
-  ])('rejects %s with 400 VALIDATION_ERROR', async (_name, body) => {
+    ['malformed JSON', 'application/json', '{"email":', 400, 'VALIDATION_ERROR'],
+    ['a body that is too large', 'application/json', JSON.stringify({ value: 'a'.repeat(200_000) }), 413, 'PAYLOAD_TOO_LARGE'],
+    ['an unknown charset', 'application/json; charset=other', '{}', 415, 'UNSUPPORTED_MEDIA_TYPE'],
+  ])('rejects %s', async (_name, contentType, body, status, code) => {
     const response = await server()
       .post('/api/probe/echo')
-      .set('Content-Type', 'application/json')
+      .set('Content-Type', contentType)
       .send(body)
-      .expect(400);
+      .expect(status);
 
-    expect(errorResponseSchema.parse(response.body).error.code).toBe('VALIDATION_ERROR');
+    expect(errorResponseSchema.parse(response.body).error.code).toBe(code);
   });
 });
 
@@ -90,11 +109,10 @@ describe('Swagger outside development', () => {
   });
 
   it.each([
-    ['test', 'false'],
-    ['production', 'true'],
-  ])('is not served with NODE_ENV=%s', async (nodeEnv, cookieSecure) => {
-    vi.stubEnv('NODE_ENV', nodeEnv);
-    vi.stubEnv('COOKIE_SECURE', cookieSecure);
+    ['test', {}],
+    ['production', { COOKIE_SECURE: 'true', APP_URL: 'https://app.example.com', TRUST_PROXY: '1' }],
+  ])('is not served with NODE_ENV=%s', async (nodeEnv, env) => {
+    for (const [name, value] of Object.entries({ NODE_ENV: nodeEnv, ...env })) vi.stubEnv(name, value);
     const app = await createApp();
 
     expect(app.get<ConfigService<Env, true>>(ConfigService).get('NODE_ENV', { infer: true })).toBe(nodeEnv);
@@ -113,6 +131,7 @@ describe('startup with an invalid environment', () => {
   it.each([
     [{ DATABASE_URL: '' }, 'DATABASE_URL: is required'],
     [{ NODE_ENV: 'production', COOKIE_SECURE: 'false' }, 'COOKIE_SECURE: must be true when NODE_ENV=production'],
+    [{ NODE_ENV: 'production', APP_URL: 'http://app.example.com' }, 'APP_URL: must use https when NODE_ENV=production'],
   ])('fails with a clear message for %o', async (env, message) => {
     for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
 

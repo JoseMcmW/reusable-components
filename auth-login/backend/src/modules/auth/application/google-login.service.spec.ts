@@ -1,11 +1,14 @@
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BackgroundTasks } from '../../../common/background/background-tasks.js';
 import type { Env } from '../../../config/env.schema.js';
+import type { AuthMailer } from '../../mail/application/auth-mailer.js';
 import type { OAuthAccountRepository } from '../data/oauth-account.repository.js';
 import type { SessionRepository } from '../data/session.repository.js';
 import type { TransactionRunner } from '../data/transaction.js';
 import type { UserRepository } from '../data/user.repository.js';
+import type { AuthEvents } from './auth-events.js';
 import { GoogleLoginService } from './google-login.service.js';
 import type { GoogleIdentity, GoogleOidcPort } from './google-oidc.port.js';
 import type { OneTimeTokenService } from './one-time-token.service.js';
@@ -14,7 +17,7 @@ import type { SessionService } from './session.service.js';
 
 const APP = 'http://app.test';
 const env: Record<string, string> = {
-  APP_URL: `${APP}/`,
+  APP_URL: APP,
   COOKIE_SECRET: 'x'.repeat(32),
   GOOGLE_CLIENT_ID: 'id',
   GOOGLE_CLIENT_SECRET: 'secret',
@@ -68,6 +71,9 @@ function setup(options: Options = {}) {
     sessions as unknown as SessionService,
     tokens as unknown as OneTimeTokenService,
     { run: (work: (tx: object) => unknown) => work({}) } as unknown as TransactionRunner,
+    { sendGoogleLinked: vi.fn(), sendGoogleClaimed: vi.fn() } as unknown as AuthMailer,
+    new BackgroundTasks(),
+    { record: vi.fn() } as unknown as AuthEvents,
     config,
   );
   const complete = (query: Record<string, string> = {}, returnTo = '/admin') => {

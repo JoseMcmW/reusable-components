@@ -4,6 +4,7 @@ import { BackgroundTasks } from '../../../common/background/background-tasks.js'
 import { AppError } from '../../../common/errors/app-error.js';
 import { AuthMailer } from '../../mail/application/auth-mailer.js';
 import { UserRepository, type UserRecord } from '../data/user.repository.js';
+import { AuthEvents } from './auth-events.js';
 import { OneTimeTokenService } from './one-time-token.service.js';
 import { PasswordHasher } from './password-hasher.js';
 
@@ -19,6 +20,7 @@ export class RegistrationService {
     private readonly hasher: PasswordHasher,
     private readonly mailer: AuthMailer,
     private readonly background: BackgroundTasks,
+    private readonly events: AuthEvents,
   ) {}
 
   async register({ email, password }: RegisterInput): Promise<void> {
@@ -39,6 +41,7 @@ export class RegistrationService {
     await this.tokens.consume(token, 'email_verification', (userId, tx) =>
       this.users.markEmailVerified(userId, new Date(), tx),
     );
+    this.events.record('email_verified', ownerId);
   }
 
   resendVerification(email: string): void {

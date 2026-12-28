@@ -34,6 +34,13 @@ export class SessionRepository {
     await this.prisma.session.deleteMany({ where: { tokenHash } });
   }
 
+  /** Those of the user past their absolute expiry, or not seen since `idleSince`. */
+  async deleteExpired(userId: string, now: Date, idleSince: Date, tx: Transaction): Promise<void> {
+    await tx.session.deleteMany({
+      where: { userId, OR: [{ expiresAt: { lte: now } }, { lastSeenAt: { lte: idleSince } }] },
+    });
+  }
+
   async deleteAllForUser(userId: string, tx: Transaction): Promise<void> {
     await tx.session.deleteMany({ where: { userId } });
   }

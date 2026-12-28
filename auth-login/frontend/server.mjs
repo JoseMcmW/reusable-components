@@ -1,11 +1,12 @@
 // Server of the production image (see Dockerfile). Static files only, with SPA fallback
-import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, resolve, sep } from 'node:path';
+import { extname, join, relative, sep } from 'node:path';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 
 const root = join(import.meta.dirname, 'public');
-const index = join(root, 'index.html');
 const types = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
@@ -18,22 +19,66 @@ const types = {
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
 };
+// The other types are already compressed
+const compressible = new Set(['.css', '.html', '.js', '.json', '.svg', '.txt']);
 
-// Only what this origin serves, and never inside a page of another one. An application that loads from elsewhere
-// (analytics, images, fonts) has to add it here
-const csp = [
-  "default-src 'self'",
-  "img-src 'self' data:",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join('; ');
+const securityHeaders = {
+  // Only what this origin serves, and never inside a page of another one. An application that loads from elsewhere
+  // (analytics, images, fonts) has to add it here
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "img-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  // Browsers ignore it over http. Only this host: its subdomains may not have https
+  'Strict-Transport-Security': 'max-age=31536000',
+  // The links of the emails carry a token in the URL: no other site may receive it
+  'Referrer-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), geolocation=(), microphone=()',
+  'X-Content-Type-Options': 'nosniff',
+};
 
-const isFile = (path) => stat(path).then((s) => s.isFile(), () => false);
+async function load(file) {
+  const type = extname(file);
+  const path = `/${relative(root, file).replaceAll(sep, '/')}`;
+  const body = await readFile(file);
+  return {
+    body,
+    compressed: compressible.has(type) ? await promisify(gzip)(body) : undefined,
+    // Weak: the same one for both encodings
+    etag: `W/"${createHash('sha256').update(body).digest('base64url')}"`,
+    path,
+    headers: {
+      ...securityHeaders,
+      'Content-Type': types[type] ?? 'application/octet-stream',
+      'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      ...(compressible.has(type) && { Vary: 'Accept-Encoding' }),
+    },
+  };
+}
+
+// The files of the image never change: they are read and compressed once. Nothing outside this map can be served
+const entries = await readdir(root, { recursive: true, withFileTypes: true });
+const files = new Map();
+for (const entry of entries) {
+  if (!entry.isFile()) continue;
+  const file = await load(join(entry.parentPath, entry.name));
+  files.set(file.path, file);
+}
+const index = files.get('/index.html');
+
+/** `gzip;q=0` means "anything but gzip". */
+const acceptsGzip = (header = '') =>
+  header.split(',').some((item) => {
+    const [name, weight = 1] = item.trim().split(/\s*;\s*q=/i);
+    return name.toLowerCase() === 'gzip' && Number(weight) > 0;
+  });
 const reply = (res, status) => res.writeHead(status).end();
 
-const server = createServer(async (req, res) => {
+const server = createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405);
   let path;
   try {
@@ -42,19 +87,15 @@ const server = createServer(async (req, res) => {
     return reply(res, 400);
   }
   if (path === '/api' || path.startsWith('/api/') || path.includes('\0')) return reply(res, 404);
-  let file = resolve(root, `.${path}`);
-  if (!file.startsWith(root + sep) || !(await isFile(file))) {
-    if (path.startsWith('/assets/')) return reply(res, 404);
-    file = index;
-  }
-  res.writeHead(200, {
-    'Content-Type': types[extname(file)] ?? 'application/octet-stream',
-    'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-    'X-Content-Type-Options': 'nosniff',
-    'Content-Security-Policy': csp,
-  });
-  if (req.method === 'HEAD') return res.end();
-  createReadStream(file).on('error', () => res.destroy()).pipe(res);
+  const file = files.get(path) ?? (path.startsWith('/assets/') ? undefined : index);
+  if (!file) return reply(res, 404);
+
+  const headers = { ...file.headers, ETag: file.etag };
+  if (req.headers['if-none-match']?.includes(file.etag)) return res.writeHead(304, headers).end();
+  const compressed = file.compressed && acceptsGzip(req.headers['accept-encoding']);
+  const body = compressed ? file.compressed : file.body;
+  res.writeHead(200, { ...headers, ...(compressed && { 'Content-Encoding': 'gzip' }), 'Content-Length': body.length });
+  res.end(req.method === 'HEAD' ? undefined : body);
 });
 
 server.listen(Number(process.env.PORT), '0.0.0.0');

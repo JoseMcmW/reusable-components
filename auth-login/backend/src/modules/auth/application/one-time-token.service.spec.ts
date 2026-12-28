@@ -21,6 +21,7 @@ function setup(found: AuthTokenRecord | null = pending, consumed = true) {
     create: vi.fn(),
     findByHash: vi.fn().mockResolvedValue(found),
     consume: vi.fn().mockResolvedValue(consumed),
+    deleteAll: vi.fn(),
     invalidatePending: vi.fn(),
     delete: vi.fn(),
   };
@@ -38,12 +39,12 @@ describe('OneTimeTokenService', () => {
   it.each([
     ['email_verification' as const, 24 * 3_600_000],
     ['password_reset' as const, 30 * 60_000],
-  ])('issues a %s token, annulling the pending ones', async (type, lifetime) => {
+  ])('issues a %s token, replacing the previous ones', async (type, lifetime) => {
     const { service, tokens } = setup();
 
     const token = await service.issue('user-1', type);
 
-    expect(tokens.invalidatePending).toHaveBeenCalledWith('user-1', type, expect.any(Date), {});
+    expect(tokens.deleteAll).toHaveBeenCalledWith('user-1', type, {});
     const [created] = tokens.create.mock.calls[0] as [AuthTokenRecord];
     expect(created.tokenHash).toBe(sha256Hex(token));
     expect(Math.abs(created.expiresAt.getTime() - Date.now() - lifetime)).toBeLessThan(5000);
@@ -52,7 +53,7 @@ describe('OneTimeTokenService', () => {
   it('applies the effect for the owner of a valid token', async () => {
     const apply = vi.fn();
 
-    await setup().service.consume('secret', 'password_reset', apply);
+    await expect(setup().service.consume('secret', 'password_reset', apply)).resolves.toBe('user-1');
 
     expect(apply).toHaveBeenCalledWith('user-1', {});
   });

@@ -44,6 +44,8 @@ export const texts = {
     CSRF_INVALID: 'No pudimos validar la solicitud. Recargá la página e intentá de nuevo.',
     FORBIDDEN: 'No tenés permiso para hacer esto.',
     NOT_FOUND: 'No encontramos lo que buscabas.',
+    PAYLOAD_TOO_LARGE: 'Los datos son demasiado grandes.',
+    UNSUPPORTED_MEDIA_TYPE: 'No pudimos leer los datos enviados. Recargá la página e intentá de nuevo.',
     RATE_LIMITED: 'Demasiados intentos.',
     INTERNAL_ERROR: 'Ocurrió un error inesperado. Intentá de nuevo en unos minutos.',
     NETWORK_ERROR: 'No pudimos conectar con el servidor. Revisá tu conexión.',

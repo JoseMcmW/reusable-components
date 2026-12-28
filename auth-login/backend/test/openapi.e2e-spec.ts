@@ -113,7 +113,7 @@ describe('Zod contract integration', () => {
     );
 
     expect(documented).toEqual({
-      'GET /api/health': '200',
+      'GET /api/health': '200 503',
       'GET /api/auth/config': '200',
       'GET /api/auth/csrf': '200',
       'POST /api/auth/register': '202 400 403 429',

@@ -24,15 +24,14 @@ export class OneTimeTokenService {
     };
   }
 
-  /** Issuing a token annuls the pending ones of the same type. */
+  /** The new token replaces those of the same type, so each user has one row per type at most. */
   issue(userId: string, type: TokenType): Promise<string> {
     return this.transactions.run(async (tx) => {
       await this.users.lock(userId, tx);
       const token = randomToken();
-      const now = new Date();
-      await this.tokens.invalidatePending(userId, type, now, tx);
+      await this.tokens.deleteAll(userId, type, tx);
       await this.tokens.create(
-        { userId, type, tokenHash: sha256Hex(token), expiresAt: new Date(now.getTime() + this.lifetimeMs[type]) },
+        { userId, type, tokenHash: sha256Hex(token), expiresAt: new Date(Date.now() + this.lifetimeMs[type]) },
         tx,
       );
       return token;
@@ -52,13 +51,13 @@ export class OneTimeTokenService {
 
   /**
    * Uses the token and applies its effect in one transaction. Unknown, used, expired and wrong type
-   * tokens all fail with the same error.
+   * tokens all fail with the same error. Returns the owner.
    */
   async consume(
     token: string,
     type: TokenType,
     apply: (userId: string, tx: Transaction) => Promise<void>,
-  ): Promise<void> {
+  ): Promise<string> {
     const userId = await this.ownerOf(token, type);
     await this.transactions.run(async (tx) => {
       await this.users.lock(userId, tx);
@@ -67,9 +66,10 @@ export class OneTimeTokenService {
       }
       await apply(userId, tx);
     });
+    return userId;
   }
 
   async invalidateAll(userId: string, tx: Transaction): Promise<void> {
-    await this.tokens.invalidatePending(userId, undefined, new Date(), tx);
+    await this.tokens.invalidatePending(userId, new Date(), tx);
   }
 }

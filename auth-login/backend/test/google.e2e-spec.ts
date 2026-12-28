@@ -3,6 +3,7 @@ import { publicUserSchema } from '@auth-login/contract';
 import type { Response } from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GoogleIdentity } from '../src/modules/auth/application/google-oidc.port.js';
+import { mailTexts } from '../src/modules/mail/templates/texts.js';
 import { type AuthApp, createAuthApp, PASSWORD, sha256 } from './support/auth-app.js';
 import { type Client, setCookies } from './support/client.js';
 import { FakeGoogle } from './support/fake-google.js';
@@ -197,6 +198,13 @@ describe('sign-in with Google (H4)', () => {
     expect(stored!.tokens).toMatchObject([{ usedAt: null }]);
     expect((await other.get('/api/auth/me')).status).toBe(200);
     expect((await client.get('/api/auth/me')).body.user).toMatchObject({ id: user.id, hasPassword: true });
+
+    // The owner is told once, not on every sign-in
+    await signIn(ctx.client(), who);
+    await ctx.idle();
+    const notices = ctx.mail.to(user.email).filter(({ subject }) => subject === mailTexts.googleLinked.subject);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.text).toContain(mailTexts.googleLinked.intro);
   });
 
   it('rule: a verified Gmail account is linked, without a hosted domain', async () => {
@@ -274,6 +282,8 @@ describe('sign-in with Google (H4)', () => {
     expect(stored.sessions.map((session) => session.tokenHash)).toEqual([sha256(client.cookies.get('sid')!)]);
     expect(stored.tokens).toHaveLength(2);
     expect(stored.tokens.filter((token) => token.usedAt === null)).toEqual([]);
+    await ctx.idle();
+    expect(ctx.mail.to(email).at(-1)!.text).toContain(mailTexts.googleClaimed.intro);
 
     expect((await planted.get('/api/auth/me')).status).toBe(401);
     expect((await ctx.client().post('/api/auth/login', { email, password: PASSWORD })).status).toBe(401);

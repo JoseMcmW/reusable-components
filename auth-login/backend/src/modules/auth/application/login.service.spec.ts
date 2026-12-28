@@ -2,6 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '../../../config/env.schema.js';
 import type { UserRecord, UserRepository } from '../data/user.repository.js';
+import type { AuthEvents } from './auth-events.js';
 import { LoginService } from './login.service.js';
 import type { PasswordHasher } from './password-hasher.js';
 import type { SessionService } from './session.service.js';
@@ -19,14 +20,16 @@ function setup(options: { found?: UserRecord | null; matches?: boolean; token?: 
   const verify = vi.fn().mockResolvedValue(matches);
   const create = vi.fn().mockResolvedValue(token);
   const revoke = vi.fn();
+  const record = vi.fn();
   const service = new LoginService(
     { findByEmail: vi.fn().mockResolvedValue(found) } as unknown as UserRepository,
     { verify } as unknown as PasswordHasher,
     { create, revoke } as unknown as SessionService,
+    { record } as unknown as AuthEvents,
     { get: (name: string) => (env as Record<string, string>)[name] } as unknown as ConfigService<Env, true>,
   );
   const execute = (previousToken?: string) => service.execute({ email: user.email, password: 'password' }, previousToken);
-  return { service, execute, verify, create, revoke };
+  return { service, execute, verify, create, revoke, record };
 }
 
 describe('LoginService', () => {
@@ -38,6 +41,20 @@ describe('LoginService', () => {
       user: { id: 'user-1', email: user.email, role: 'user', emailVerified: true, hasPassword: true },
     });
     expect(create).toHaveBeenCalledWith('user-1', 'stored-hash');
+  });
+
+  it('records the outcome, with the user only when there is one', async () => {
+    const success = setup();
+    await success.execute();
+    expect(success.record.mock.calls).toEqual([['login_succeeded', 'user-1']]);
+
+    const wrongPassword = setup({ matches: false });
+    await expect(wrongPassword.execute()).rejects.toThrow();
+    expect(wrongPassword.record.mock.calls).toEqual([['login_failed', 'user-1']]);
+
+    const unknown = setup({ found: null, matches: false });
+    await expect(unknown.execute()).rejects.toThrow();
+    expect(unknown.record.mock.calls).toEqual([['login_failed', undefined]]);
   });
 
   it('revokes the previous session only when the new one is opened', async () => {

@@ -4,6 +4,36 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.7.0 (2026-12-28)
+
+Sin cambios en la base de datos ni en las rutas. Cambian la configuración que se acepta en producción y tres respuestas de la API: leé «Al actualizar».
+
+### Agregado
+
+- Correos de aviso cuando cambia la contraseña de una cuenta y cuando se le vincula Google.
+- La API registra en su salida los accesos, los intentos fallidos y los cambios de una cuenta, sin datos personales.
+- Las imágenes de producción traen `HEALTHCHECK`.
+- La imagen web envía `Strict-Transport-Security`, `Referrer-Policy` y `Permissions-Policy`. La API envía `X-Content-Type-Options`.
+- La imagen web comprime los textos con gzip y responde 304 a lo que el navegador ya tiene.
+
+### Cambiado
+
+- Con `NODE_ENV=production`, la API no arranca con el `COOKIE_SECRET` de `.env.example`, con `APP_URL` o `GOOGLE_REDIRECT_URI` sin HTTPS ni con `TRUST_PROXY=true`. El seed tampoco acepta la contraseña de `.env.example`.
+- `GET /api/health` consulta la base de datos y responde 503 si no contesta. Antes respondía siempre 200.
+- Un cuerpo demasiado grande responde 413 `PAYLOAD_TOO_LARGE` y uno en un formato que la API no lee, 415 `UNSUPPORTED_MEDIA_TYPE`. Antes, los dos daban 400 `VALIDATION_ERROR`.
+
+### Corregido
+
+- Los tokens usados y las sesiones vencidas ya no se acumulan: se borran al emitir un token nuevo y al volver a entrar.
+
+### Al actualizar
+
+- Revisá las variables de producción antes de publicar: con una de las de arriba, la API no arranca y dice cuál es.
+- Los códigos de error nuevos necesitan su texto en `frontend/src/shared/content/texts.ts` (`errors`).
+- Si tu app usa la cámara, el micrófono o la ubicación, ajustá `Permissions-Policy` en `frontend/server.mjs` y en `frontend/server.test.ts`.
+- Si cambiaste `frontend/server.mjs`, volvé a aplicar tu cambio: ahora lee los archivos una sola vez, al arrancar.
+- Si servís el frontend con otro hosting, configurá ahí las cabeceras nuevas (README, «Producción»).
+
 ## 0.6.1 (2026-12-28)
 
 Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.

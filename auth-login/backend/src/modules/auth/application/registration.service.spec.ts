@@ -3,6 +3,7 @@ import { BackgroundTasks } from '../../../common/background/background-tasks.js'
 import type { AuthMailer } from '../../mail/application/auth-mailer.js';
 import type { SessionRepository } from '../data/session.repository.js';
 import type { UserRecord, UserRepository } from '../data/user.repository.js';
+import type { AuthEvents } from './auth-events.js';
 import type { OneTimeTokenService } from './one-time-token.service.js';
 import type { PasswordHasher } from './password-hasher.js';
 import { PasswordResetService } from './password-reset.service.js';
@@ -30,6 +31,7 @@ function setup(existing: UserRecord | null) {
     { hash } as unknown as PasswordHasher,
     mailer as unknown as AuthMailer,
     background,
+    { record: vi.fn() } as unknown as AuthEvents,
   ] as const;
   const registration = new RegistrationService(users as unknown as UserRepository, ...common);
   const recovery = new PasswordResetService(users as unknown as UserRepository, {} as SessionRepository, ...common);
@@ -46,6 +48,7 @@ describe('email verification', () => {
       { verify } as unknown as PasswordHasher,
       {} as AuthMailer,
       new BackgroundTasks(),
+      { record: vi.fn() } as unknown as AuthEvents,
     );
     const execute = () => service.verifyEmail({ token: 'token', password: 'password' });
     return { execute, tokens, verify };
