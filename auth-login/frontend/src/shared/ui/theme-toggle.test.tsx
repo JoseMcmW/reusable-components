@@ -117,6 +117,8 @@ describe('ThemeToggle', () => {
   it('follows the choice made in another tab, and the system again if it is cleared', async () => {
     renderApp('/login');
     await toggle(texts.theme.dark);
+    // Both listeners of the button are registered together
+    await listening(1);
     const fromOtherTab = (key: string | null) => act(() => void window.dispatchEvent(new StorageEvent('storage', { key })));
 
     localStorage.setItem('theme', 'dark');
