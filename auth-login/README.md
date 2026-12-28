@@ -557,7 +557,7 @@ docker build -f frontend/Dockerfile --target prod --build-context workspace=. -t
   docker run --rm --env-file prod.env auth-api-build npm run db:migrate -w backend
   ```
 - **API**: `docker run --env-file prod.env -p 3000:3000 auth-api`. `GET /api/health` responde 200, o 503 si la base de datos no contesta. Las dos imágenes traen su `HEALTHCHECK`.
-- **Registro de actividad**: la API escribe en su salida una línea `AuthEvents` por cada acceso correcto o fallido (con contraseña o con Google), email verificado, contraseña cambiada y cuenta vinculada con Google. Incluye solo el identificador del usuario, sin emails, IP ni tokens. No registra los pedidos que frena el límite de intentos ni lo que hace `seed:admin`. Recuperar la contraseña también verifica el email, pero deja solo `password_changed`.
+- **Registro de actividad**: la API escribe en su salida una línea `AuthEvents` por cada acceso correcto o fallido (con contraseña o con Google), email verificado, contraseña cambiada y cuenta vinculada con Google. Incluye solo el identificador del usuario, sin emails, IP ni tokens. No registra los pedidos que frena el límite de intentos ni lo que hace `seed:admin`. Recuperar la contraseña (`password_changed`) y vincular Google a una cuenta sin verificar (`google_claimed`) también verifican el email, sin otra línea.
 - **Primer admin**, con `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el entorno:
   ```powershell
   docker run --rm --env-file prod.env -e ADMIN_EMAIL=admin@tu-dominio.com -e ADMIN_PASSWORD=<contraseña> auth-api npm run seed:admin
