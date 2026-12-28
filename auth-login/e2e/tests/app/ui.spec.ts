@@ -11,6 +11,7 @@ import {
   register,
   scroller,
   scrollToEnd,
+  scrollToStart,
   scrollTop,
   settled,
   submitLogin,
@@ -233,6 +234,18 @@ test('the arrow and page keys scroll from the start, before any click', async ({
   await page.setViewportSize({ width: 320, height: 400 });
   await page.goto(paths.login);
   await expect(emailField(page)).toBeVisible();
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => scrollTop(page)).toBeGreaterThan(0);
+});
+
+test('after closing the toast with a click the keys keep scrolling the page', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 450 });
+  await page.route('**/api/auth/login', (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(paths.login);
+  await submitLogin(page, newEmail('click'), 'wrong-password-000');
+  await page.getByTestId('toast').click({ position: { x: 60, y: 20 } });
+  await expect(page.getByTestId('toast')).toBeHidden();
+  await scrollToStart(page);
   await page.keyboard.press('PageDown');
   await expect.poll(() => scrollTop(page)).toBeGreaterThan(0);
 });

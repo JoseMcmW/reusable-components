@@ -13,7 +13,8 @@ export function GuestOnly() {
   const [searchParams] = useSearchParams();
 
   if (me.data) return <Navigate to={safeReturnTo(searchParams.get('returnTo'))} replace />;
-  // Only the first check blocks: a later one must not discard what was typed
-  if ([me, config].some((query) => query.isPending && query.errorUpdateCount === 0)) return <LoadingState />;
+  // Only the first check of the session blocks: a later one must not discard what was typed. The other question is only
+  // asked on arrival, also after a failure
+  if ((me.isPending && me.errorUpdateCount === 0) || config.isPending) return <LoadingState />;
   return <Outlet />;
 }

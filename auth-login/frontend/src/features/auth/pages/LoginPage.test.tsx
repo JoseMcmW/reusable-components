@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockUser } from '@/mocks/handlers';
@@ -265,6 +265,30 @@ describe('LoginPage', () => {
     // Asked again, the button could still arrive and push the form down
     await delay(50);
     expect(requests.filter(({ call }) => call === 'GET /api/auth/config')).toHaveLength(1);
+  });
+
+  it('asks about Google again on the next visit, before showing the form', async () => {
+    server.use(http.get('*/api/auth/config', () => HttpResponse.error(), { once: true }));
+    const { router } = renderApp('/login');
+    await email();
+    await act(() => router.navigate('/forgot-password'));
+    await screen.findByRole('heading', { name: texts.recovery.title });
+
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.get('*/api/auth/config', async () => {
+        await gate;
+        return HttpResponse.json({ googleEnabled: true });
+      }),
+    );
+    await act(() => router.navigate(-1));
+    await delay(50);
+    expect(screen.queryByLabelText(texts.fields.email)).not.toBeInTheDocument();
+
+    answer();
+    expect(await screen.findByLabelText(texts.fields.email)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: texts.google.button })).toBeInTheDocument();
   });
 
   it('hides Google when it is disabled', async () => {

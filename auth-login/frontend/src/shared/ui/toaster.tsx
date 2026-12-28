@@ -54,6 +54,8 @@ function ToastCard({ toast }: { toast: Toast }) {
     <div
       ref={ref}
       data-testid="toast"
+      // A click only closes it: the focus stays on what the person was using, and its keys keep scrolling the page
+      onMouseDown={(event) => event.preventDefault()}
       onClick={() => dismissToast()}
       onFocus={(event) => {
         const from = event.relatedTarget as HTMLElement | null;
