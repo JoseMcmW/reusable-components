@@ -27,6 +27,8 @@ Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
   - `useLogout`: usá `<LogoutButton />`, o importalo desde `features/auth/hooks/session`.
   - `tokenSchema` y `TokenInput`: definilos en tu app.
   - Colores: `text-foreground` en lugar de `card-foreground` y `secondary-foreground`, y `bg-card` en lugar de `secondary`.
+- Los demás botones con `size="icon"` pasan de 32 a 44 px. Para conservar la medida: `className="size-8"`.
+- Las clases quitadas sí hacían algo en `<Input type="file">`, en un botón con un ícono marcado con `data-icon` y en una `Label` junto a un control deshabilitado (`peer` o `group`). Si usás alguno, volvé a agregarlas.
 
 ## 0.6.0 (2026-12-28)
 
