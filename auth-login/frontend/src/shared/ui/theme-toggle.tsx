@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { texts } from '../content/texts';
-import { chooseTheme, effectiveTheme, storedTheme, type Theme } from '../theme/theme';
+import { chooseTheme, effectiveTheme, onThemeChosenElsewhere, storedTheme, type Theme } from '../theme/theme';
 import { MoonIcon, SunIcon } from './icons';
 
 /**
@@ -54,6 +54,15 @@ export function ThemeToggle() {
     query.addEventListener('change', sync);
     return () => query.removeEventListener('change', sync);
   }, [chosen]);
+
+  useEffect(
+    () =>
+      onThemeChosenElsewhere(() => {
+        setTheme(effectiveTheme());
+        setChosen(storedTheme() !== null);
+      }),
+    [],
+  );
 
   return (
     <button

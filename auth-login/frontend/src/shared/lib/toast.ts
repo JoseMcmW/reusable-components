@@ -1,4 +1,4 @@
-/** Message shown over the page. One at a time: a new one replaces the previous. */
+/** Message shown under the page. One at a time: a new one replaces the previous. */
 export interface Toast {
   id: number;
   message: string;

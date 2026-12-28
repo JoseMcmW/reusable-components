@@ -43,6 +43,41 @@ test('a persistent one waits to be closed, with a button for the keyboard', () =
   expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
 });
 
+test('leaving on its own, it gives the focus back', () => {
+  vi.useFakeTimers();
+  render(
+    <>
+      <button type="button">before</button>
+      <Toaster />
+    </>,
+  );
+  const before = screen.getByRole('button', { name: 'before' });
+  act(() => before.focus());
+  act(() => void showErrorToast('boom'));
+  act(() => screen.getByRole('button', { name: texts.common.closeNotice }).focus());
+
+  act(() => vi.advanceTimersByTime(TOAST_DURATION_MS));
+  expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+  expect(before).toHaveFocus();
+});
+
+test('when the screen it was reached from is gone, the focus goes to the title of the new one', () => {
+  const screens = (left: boolean) => (
+    <>
+      <main>{left ? <h1 tabIndex={-1}>new screen</h1> : <button type="button">before</button>}</main>
+      <Toaster />
+    </>
+  );
+  const { rerender } = render(screens(false));
+  act(() => screen.getByRole('button', { name: 'before' }).focus());
+  act(() => void showErrorToast('boom', { persist: true }));
+  act(() => screen.getByRole('button', { name: texts.common.closeNotice }).focus());
+
+  rerender(screens(true));
+  act(() => dismissToast());
+  expect(screen.getByRole('heading')).toHaveFocus();
+});
+
 test('dismissing by id leaves a newer toast alone', () => {
   render(<Toaster />);
   let first = 0;

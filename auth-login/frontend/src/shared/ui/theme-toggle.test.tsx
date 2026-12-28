@@ -114,6 +114,26 @@ describe('ThemeToggle', () => {
     expect(listeners.size).toBe(0);
   });
 
+  it('follows the choice made in another tab, and the system again if it is cleared', async () => {
+    renderApp('/login');
+    await toggle(texts.theme.dark);
+    // Both listeners of the button are registered together
+    await listening(1);
+    const fromOtherTab = (key: string | null) => act(() => void window.dispatchEvent(new StorageEvent('storage', { key })));
+
+    localStorage.setItem('theme', 'dark');
+    fromOtherTab('unrelated');
+    expect(document.documentElement).not.toHaveAttribute('data-theme');
+    fromOtherTab('theme');
+    expect(await toggle(texts.theme.light)).toBeVisible();
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+
+    localStorage.clear();
+    fromOtherTab(null);
+    expect(await toggle(texts.theme.dark)).toBeVisible();
+    expect(document.documentElement).not.toHaveAttribute('data-theme');
+  });
+
   it('removes its listener when it unmounts', async () => {
     renderApp('/login');
     await toggle(texts.theme.dark);

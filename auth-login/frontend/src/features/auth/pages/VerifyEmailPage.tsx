@@ -102,7 +102,9 @@ function InvalidLink() {
 
   return (
     <>
-      <StatusMessage tone="error">{texts.verification.invalidLink}</StatusMessage>
+      <StatusMessage tone="error" focus>
+        {texts.verification.invalidLink}
+      </StatusMessage>
       <EmailRequestForm request={resend} submitLabel={texts.verification.requestLink} successMessage={texts.verification.resendSuccess} />
       <LoginLink />
     </>

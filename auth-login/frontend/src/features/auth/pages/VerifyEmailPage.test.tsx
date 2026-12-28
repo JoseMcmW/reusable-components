@@ -115,6 +115,7 @@ describe('VerifyEmailPage', () => {
     await submit(user, 'my-secret-password');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(texts.verification.invalidLink);
+    expect(screen.getByRole('alert')).toHaveFocus();
     await user.type(screen.getByLabelText(texts.fields.email), 'user@example.com');
     await user.click(screen.getByRole('button', { name: texts.verification.requestLink }));
     expect(await screen.findByText(texts.verification.resendSuccess)).toBeInTheDocument();
@@ -124,6 +125,7 @@ describe('VerifyEmailPage', () => {
     renderApp('/verify-email');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(texts.verification.invalidLink);
+    expect(screen.getByRole('alert')).toHaveFocus();
     expect(screen.getByRole('button', { name: texts.verification.requestLink })).toBeInTheDocument();
   });
 
