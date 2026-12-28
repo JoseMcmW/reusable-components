@@ -115,6 +115,16 @@ it('does not send again what the browser already has', async () => {
   expect((await ask('/', { headers: { 'If-None-Match': 'W/"other"' } })).status).toBe(200);
 });
 
-it.each(['/api/auth/me', '/assets/missing.js', '/assets/..%2F..%2Fserver.mjs'])('does not answer %s with the page', async (path) => {
-  expect((await ask(path)).status).toBe(404);
+it.each([
+  ['GET', '/api/auth/me', 404],
+  ['GET', '/assets/missing.js', 404],
+  ['GET', '/assets/..%2F..%2Fserver.mjs', 404],
+  ['GET', '/%', 400],
+  ['POST', '/', 405],
+])('answers %s %s with an empty %i, also with the security headers', async (method, path, expected) => {
+  const { status, headers, body } = await ask(path, { method });
+
+  expect(status).toBe(expected);
+  expect(headers).toMatchObject(SECURITY_HEADERS);
+  expect(body).toHaveLength(0);
 });

@@ -1,5 +1,5 @@
 import { errorResponseSchema } from '@auth-login/contract';
-import { Body, Controller, ForbiddenException, Get, Post, ServiceUnavailableException } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Logger, Post, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
@@ -52,14 +52,27 @@ describe('API core', () => {
   it('GET /api/health answers 503 while the database does not', async () => {
     const { PrismaService } = await import('../src/common/prisma/prisma.service.js');
     const query = vi.spyOn(app.get(PrismaService), '$queryRaw');
+    const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const unavailable = () => server().get('/api/health').expect(503, { status: 'unavailable' });
 
-    query.mockRejectedValueOnce(new Error('connection refused'));
-    await server().get('/api/health').expect(503, { status: 'unavailable' });
-    // Never settles, like an unreachable host
-    query.mockReturnValueOnce(new Promise(() => undefined) as never);
-    await server().get('/api/health').expect(503, { status: 'unavailable' });
+    try {
+      query.mockRejectedValueOnce(Object.assign(new Error('refused by db.internal'), { code: 'ECONNREFUSED' }));
+      await unavailable();
+      // Never settles, like an unreachable host. The calls that arrive meanwhile share it
+      query.mockReturnValueOnce(new Promise(() => undefined) as never);
+      await Promise.all([unavailable(), unavailable()]);
 
-    query.mockRestore();
+      expect(query).toHaveBeenCalledTimes(2);
+      const reason = 'The database does not answer:';
+      expect(log.mock.calls).toEqual([
+        [`${reason} Error (ECONNREFUSED)`],
+        [`${reason} TimeoutError`],
+        [`${reason} TimeoutError`],
+      ]);
+    } finally {
+      query.mockRestore();
+      log.mockRestore();
+    }
     await server().get('/api/health').expect(200, { status: 'ok' });
   });
 

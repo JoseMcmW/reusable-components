@@ -76,7 +76,7 @@ const acceptsGzip = (header = '') =>
     const [name, weight = 1] = item.trim().split(/\s*;\s*q=/i);
     return name.toLowerCase() === 'gzip' && Number(weight) > 0;
   });
-const reply = (res, status) => res.writeHead(status).end();
+const reply = (res, status) => res.writeHead(status, securityHeaders).end();
 
 const server = createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405);

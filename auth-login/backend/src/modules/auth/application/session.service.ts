@@ -73,6 +73,7 @@ export class SessionService extends SessionAuthenticator {
 
     const now = Date.now();
     const idleFor = now - session.lastSeenAt.getTime();
+    // The same rule as `SessionRepository.deleteExpired`: change both
     if (session.expiresAt.getTime() <= now || idleFor >= this.idleMs) {
       await this.sessions.deleteByTokenHash(tokenHash);
       return null;

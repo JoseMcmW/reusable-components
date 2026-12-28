@@ -273,7 +273,7 @@ En local, Mailpit recibe todo y no envía nada afuera. En producción, apuntá a
 - `MAIL_FROM` con un dominio verificado en el proveedor; configurá SPF, DKIM y DMARC.
 - `APP_URL` debe ser la URL pública real: con ella se arman los enlaces (`/verify-email?token=…`, `/reset-password?token=…`).
 
-Además de los enlaces de verificación y recuperación, se avisa a la persona cuando cambia su contraseña y cuando se vincula Google a su cuenta.
+Además de los enlaces de verificación y recuperación, se avisa a la persona cuando cambia su contraseña y cuando se vincula Google a su cuenta. La promoción con `seed:admin`, que también redefine la contraseña, no avisa: la hace quien opera la app.
 
 El envío se hace después de responder, en una cola en memoria, sin reintentos: si falla queda solo un error en el log (sin la dirección) y la persona tiene que volver a pedir el correo. El envío real con un proveedor no está probado.
 
@@ -557,7 +557,7 @@ docker build -f frontend/Dockerfile --target prod --build-context workspace=. -t
   docker run --rm --env-file prod.env auth-api-build npm run db:migrate -w backend
   ```
 - **API**: `docker run --env-file prod.env -p 3000:3000 auth-api`. `GET /api/health` responde 200, o 503 si la base de datos no contesta. Las dos imágenes traen su `HEALTHCHECK`.
-- **Registro de actividad**: la API escribe en su salida una línea `AuthEvents` por cada acceso correcto o fallido, email verificado, contraseña cambiada y cuenta vinculada con Google. Incluye solo el identificador del usuario, sin emails, IP ni tokens.
+- **Registro de actividad**: la API escribe en su salida una línea `AuthEvents` por cada acceso correcto o fallido (con contraseña o con Google), email verificado, contraseña cambiada y cuenta vinculada con Google. Incluye solo el identificador del usuario, sin emails, IP ni tokens. No registra los pedidos que frena el límite de intentos ni lo que hace `seed:admin`. Recuperar la contraseña también verifica el email, pero deja solo `password_changed`.
 - **Primer admin**, con `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el entorno:
   ```powershell
   docker run --rm --env-file prod.env -e ADMIN_EMAIL=admin@tu-dominio.com -e ADMIN_PASSWORD=<contraseña> auth-api npm run seed:admin
@@ -595,7 +595,7 @@ Seguridad y operación:
 - Todos los límites dependen de la IP (sola o junto al email): no hay un tope global por email. Quien rote direcciones puede seguir disparando registros, reenvíos y recuperaciones.
 - Los contadores del límite están en memoria: una sola instancia, y se reinician con el proceso.
 - La cola de tareas posteriores a la respuesta (correos y trabajo asociado) está en memoria y **no tiene tope**; un apagado normal la espera, una caída la pierde.
-- No hay limpieza periódica. Las sesiones vencidas de una persona se borran cuando vuelve a entrar, y sus tokens, cuando pide otro del mismo tipo: quedan solo los de quien no vuelve.
+- No hay limpieza periódica. Las sesiones vencidas de una persona se borran cuando vuelve a entrar: quedan solo las de quien no vuelve. De cada tipo de token queda como mucho uno por persona, aunque ya esté usado o vencido, hasta que pida otro.
 - Frontend y API deben compartir origen. No hay CORS; separar orígenes obliga a configurarlo con credenciales y revisar `SameSite`.
 - La sesión es tan segura como su configuración: en producción son imprescindibles HTTPS y `COOKIE_SECURE=true`.
 

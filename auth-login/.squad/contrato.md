@@ -111,7 +111,7 @@ model OAuthAccount {
 }
 ```
 
-Limpieza: una sesión vencida se borra al intentar usarla y cuando su dueño vuelve a entrar; los tokens de un tipo, al emitir otro. No hay job periódico: queda lo de quien no vuelve (limitación documentada).
+Limpieza: una sesión vencida se borra al intentar usarla y cuando su dueño vuelve a entrar; los tokens de un tipo, al emitir otro. No hay job periódico: quedan las sesiones vencidas de quien no vuelve y, como mucho, un token de cada tipo por usuario (limitación documentada).
 
 ## Auth y permisos
 

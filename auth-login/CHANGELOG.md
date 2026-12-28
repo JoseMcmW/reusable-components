@@ -11,7 +11,7 @@ Sin cambios en la base de datos ni en las rutas. Cambian la configuración que s
 ### Agregado
 
 - Correos de aviso cuando cambia la contraseña de una cuenta y cuando se le vincula Google.
-- La API registra en su salida los accesos, los intentos fallidos y los cambios de una cuenta, sin datos personales.
+- La API registra en su salida los accesos, correctos o fallidos, y los cambios de una cuenta, sin datos personales.
 - Las imágenes de producción traen `HEALTHCHECK`.
 - La imagen web envía `Strict-Transport-Security`, `Referrer-Policy` y `Permissions-Policy`. La API envía `X-Content-Type-Options`.
 - La imagen web comprime los textos con gzip y responde 304 a lo que el navegador ya tiene.
@@ -20,7 +20,7 @@ Sin cambios en la base de datos ni en las rutas. Cambian la configuración que s
 
 - Con `NODE_ENV=production`, la API no arranca con el `COOKIE_SECRET` de `.env.example`, con `APP_URL` o `GOOGLE_REDIRECT_URI` sin HTTPS ni con `TRUST_PROXY=true`. El seed tampoco acepta la contraseña de `.env.example`.
 - `GET /api/health` consulta la base de datos y responde 503 si no contesta. Antes respondía siempre 200.
-- Un cuerpo demasiado grande responde 413 `PAYLOAD_TOO_LARGE` y uno en un formato que la API no lee, 415 `UNSUPPORTED_MEDIA_TYPE`. Antes, los dos daban 400 `VALIDATION_ERROR`.
+- Un cuerpo demasiado grande responde 413 `PAYLOAD_TOO_LARGE` y uno con un juego de caracteres o una compresión que la API no lee, 415 `UNSUPPORTED_MEDIA_TYPE`. Antes, los dos daban 400 `VALIDATION_ERROR`.
 
 ### Corregido
 

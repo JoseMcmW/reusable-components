@@ -123,11 +123,12 @@ describe('GoogleLoginService', () => {
     ['an error from Google', { error: 'access_denied' }],
     ['an empty code', { code: '' }],
   ])('does not redeem a callback with %s', async (_name, query) => {
-    const { complete, google, sessions } = setup();
+    const { complete, google, sessions, events } = setup();
 
     await expect(complete(query)).resolves.toEqual({ redirectUrl: `${APP}/login?error=google_failed` });
     expect(google.exchangeCode).not.toHaveBeenCalled();
     expect(sessions.revoke).not.toHaveBeenCalled();
+    expect(events.record.mock.calls).toEqual([['login_failed', undefined]]);
   });
 
   it('keeps the previous session when the sign-in is rejected', async () => {
@@ -175,7 +176,7 @@ describe('GoogleLoginService', () => {
     ['a domain that only ends like Gmail', 'user@notgmail.com', undefined],
     ['a domain that only starts like Gmail', 'user@gmail.com.example.com', undefined],
   ])('requires the password to link a verified account with %s', async (_name, email, hostedDomain) => {
-    const { complete, accounts, sessions } = setup({
+    const { complete, accounts, sessions, events } = setup({
       identity: { ...identity, email, hostedDomain },
       existing: verified,
     });
@@ -184,12 +185,14 @@ describe('GoogleLoginService', () => {
     expect(accounts.create).not.toHaveBeenCalled();
     expect(sessions.open).not.toHaveBeenCalled();
     expect(sessions.revoke).not.toHaveBeenCalled();
+    expect(events.record.mock.calls).toEqual([['login_failed', 'user-1']]);
   });
 
   it('reports the conflict with another Google account before asking for the password', async () => {
-    const { complete } = setup({ existing: { ...verified, googleSubject: 'sub-2' } });
+    const { complete, events } = setup({ existing: { ...verified, googleSubject: 'sub-2' } });
 
     await expect(complete()).resolves.toEqual({ redirectUrl: `${APP}/login?error=google_account_conflict` });
+    expect(events.record.mock.calls).toEqual([['login_failed', 'user-1']]);
   });
 
   it('links and takes over an unverified account whatever the domain', async () => {
@@ -203,11 +206,17 @@ describe('GoogleLoginService', () => {
     expect(events.record).toHaveBeenCalledWith('google_claimed', 'user-1');
   });
 
-  it('signs in although the notice of the link fails at once', async () => {
+  it.each([
+    [
+      'fails at once',
+      () => {
+        throw new Error('broken template');
+      },
+    ],
+    ['never ends', () => new Promise(() => undefined)],
+  ])('signs in although the notice of the link %s', async (_name, send) => {
     const { complete, mailer } = setup({ existing: { emailVerifiedAt: null } });
-    mailer.sendGoogleClaimed.mockImplementation(() => {
-      throw new Error('broken template');
-    });
+    mailer.sendGoogleClaimed.mockImplementation(send);
 
     await expect(complete()).resolves.toMatchObject({ sessionToken: 'session-token' });
   });
@@ -215,16 +224,18 @@ describe('GoogleLoginService', () => {
   it.each([
     ['a new account', {}],
     ['an account already linked', { linked: { userId: 'user-1' } }],
+    ['an account that another request has just linked', { existing: { ...verified, googleSubject: 'sub-1' } }],
   ])('sends no notice for %s', async (_name, options) => {
-    const { complete, mailer } = setup(options);
+    const { complete, mailer, events } = setup(options);
 
     await expect(complete()).resolves.toMatchObject({ sessionToken: 'session-token' });
     expect(mailer.sendGoogleLinked).not.toHaveBeenCalled();
     expect(mailer.sendGoogleClaimed).not.toHaveBeenCalled();
+    expect(events.record.mock.calls).toEqual([['login_succeeded', 'user-1']]);
   });
 
   it('turns a failure of Google into google_failed and logs no detail', async () => {
-    const { service, complete, google } = setup();
+    const { service, complete, google, events } = setup();
     const failure = Object.assign(new Error('token abc for user@example.com'), { code: 'OAUTH_X' });
     google.authorizationUrl.mockRejectedValue(failure);
     google.exchangeCode.mockRejectedValue(failure);
@@ -236,5 +247,7 @@ describe('GoogleLoginService', () => {
       ['Google sign-in failed: Error (OAUTH_X)'],
       ['Google sign-in failed: Error (OAUTH_X)'],
     ]);
+    // Only the callback is an attempt: before it nobody has been identified
+    expect(events.record.mock.calls).toEqual([['login_failed', undefined]]);
   });
 });

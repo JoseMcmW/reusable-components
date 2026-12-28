@@ -48,13 +48,16 @@ describe('LoginService', () => {
     await success.execute();
     expect(success.record.mock.calls).toEqual([['login_succeeded', 'user-1']]);
 
-    const wrongPassword = setup({ matches: false });
-    await expect(wrongPassword.execute()).rejects.toThrow();
-    expect(wrongPassword.record.mock.calls).toEqual([['login_failed', 'user-1']]);
-
-    const unknown = setup({ found: null, matches: false });
-    await expect(unknown.execute()).rejects.toThrow();
-    expect(unknown.record.mock.calls).toEqual([['login_failed', undefined]]);
+    for (const [options, userId] of [
+      [{ matches: false }, 'user-1'],
+      [{ found: { ...user, emailVerifiedAt: null } }, 'user-1'],
+      [{ token: null }, 'user-1'],
+      [{ found: null, matches: false }, undefined],
+    ] as const) {
+      const failure = setup(options);
+      await expect(failure.execute()).rejects.toThrow();
+      expect(failure.record.mock.calls).toEqual([['login_failed', userId]]);
+    }
   });
 
   it('revokes the previous session only when the new one is opened', async () => {

@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { BackgroundTasks } from '../../../common/background/background-tasks.js';
 import { safeEquals, sha256Base64Url } from '../../../common/crypto/tokens.js';
+import { errorLabel } from '../../../common/errors/error-label.js';
 import type { Env } from '../../../config/env.schema.js';
 import { AuthMailer } from '../../mail/application/auth-mailer.js';
 import { OAuthAccountRepository } from '../data/oauth-account.repository.js';
@@ -45,7 +46,11 @@ interface SignIn {
 }
 
 class GoogleRejection extends Error {
-  constructor(readonly code: GoogleErrorCode) {
+  /** `userId`: the account with that email, when the rejection is about it. */
+  constructor(
+    readonly code: GoogleErrorCode,
+    readonly userId?: string,
+  ) {
     super(code);
   }
 }
@@ -113,16 +118,17 @@ export class GoogleLoginService {
       const pending = this.pendingAuthorizations.open(pendingCookie);
       // The state ties the callback to the browser that started it; `error`: the user did not consent
       if (!pending || !safeEquals(query.get('state') ?? '', pending.state) || query.has('error') || !query.get('code')) {
-        return this.failure('google_failed');
+        throw new GoogleRejection('google_failed');
       }
       const { codeVerifier, state, nonce, returnTo } = pending;
       const identity = await this.google.exchangeCode({ query, codeVerifier, state, nonce });
       const { userId, sessionToken, linked } = await this.signIn(identity);
       if (linked) this.reportLink(userId, linked);
-      this.events.record('login_succeeded', userId);
       if (previousToken) await this.sessions.revoke(previousToken);
+      this.events.record('login_succeeded', userId);
       return { redirectUrl: `${this.appUrl}${returnTo}`, sessionToken };
     } catch (error) {
+      this.events.record('login_failed', error instanceof GoogleRejection ? error.userId : undefined);
       return this.failureFrom(error);
     }
   }
@@ -176,7 +182,7 @@ export class GoogleLoginService {
     await this.users.lock(userId, tx);
     const current = await this.accounts.findByUser(userId, PROVIDER, tx);
     if (current) {
-      if (current.providerAccountId !== subject) throw new GoogleRejection('google_account_conflict');
+      if (current.providerAccountId !== subject) throw new GoogleRejection('google_account_conflict', userId);
       return 'unchanged'; // Linked meanwhile by a concurrent request
     }
     // Read under the lock: it may have been verified meanwhile
@@ -184,7 +190,7 @@ export class GoogleLoginService {
     const claimed = !user?.emailVerifiedAt;
     if (claimed) await this.takeOver(userId, tx);
     // The owner proved the email here: only whoever runs that mail may add another way in
-    else if (!authoritative) throw new GoogleRejection('google_link_requires_password');
+    else if (!authoritative) throw new GoogleRejection('google_link_requires_password', userId);
     await this.accounts.create({ userId, provider: PROVIDER, providerAccountId: subject }, tx);
     return claimed ? 'claimed' : 'linked';
   }
@@ -212,9 +218,7 @@ export class GoogleLoginService {
 
   private failureFrom(error: unknown): GoogleRedirect {
     if (error instanceof GoogleRejection) return this.failure(error.code);
-    // Name and code only: messages and causes may quote tokens or addresses
-    const { name, code } = (error ?? {}) as { name?: string; code?: string };
-    this.logger.error(`Google sign-in failed: ${name ?? 'unknown error'}${code ? ` (${code})` : ''}`);
+    this.logger.error(`Google sign-in failed: ${errorLabel(error)}`);
     return this.failure('google_failed');
   }
 

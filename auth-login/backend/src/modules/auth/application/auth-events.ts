@@ -4,6 +4,7 @@ export type AuthEvent =
   | 'login_succeeded'
   | 'login_failed'
   | 'email_verified'
+  /** The recovery also verifies the email, without another line. */
   | 'password_changed'
   | 'google_linked'
   /** Google took over an account whose email nobody had verified: its password and sessions ended. */
@@ -14,7 +15,7 @@ export type AuthEvent =
 export class AuthEvents {
   private readonly logger = new Logger(AuthEvents.name);
 
-  /** Without `userId`: a login with an email that has no account. */
+  /** Without `userId`: a failed login that no account can be blamed for, such as an unknown email. */
   record(event: AuthEvent, userId?: string): void {
     this.logger.log(userId ? `${event} user=${userId}` : event);
   }

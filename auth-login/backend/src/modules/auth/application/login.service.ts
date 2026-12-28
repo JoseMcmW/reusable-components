@@ -33,17 +33,19 @@ export class LoginService {
     const user = await this.users.findByEmail(email);
     // Always runs a hash, so that unknown emails take as long as wrong passwords
     const matches = await this.hasher.verify(user?.passwordHash ?? null, password);
-    if (!user || !matches) {
-      this.events.record('login_failed', user?.id);
-      throw new AppError('INVALID_CREDENTIALS');
-    }
+    if (!user || !matches) throw this.rejection('INVALID_CREDENTIALS', user?.id);
     // Only reachable with the right password
-    if (!user.emailVerifiedAt) throw new AppError('EMAIL_NOT_VERIFIED');
+    if (!user.emailVerifiedAt) throw this.rejection('EMAIL_NOT_VERIFIED', user.id);
 
     const sessionToken = await this.sessions.create(user.id, user.passwordHash);
-    if (!sessionToken) throw new AppError('INVALID_CREDENTIALS');
-    this.events.record('login_succeeded', user.id);
+    if (!sessionToken) throw this.rejection('INVALID_CREDENTIALS', user.id);
     if (previousToken) await this.sessions.revoke(previousToken);
+    this.events.record('login_succeeded', user.id);
     return { user: toPublicUser(user), sessionToken };
+  }
+
+  private rejection(code: 'INVALID_CREDENTIALS' | 'EMAIL_NOT_VERIFIED', userId?: string): AppError {
+    this.events.record('login_failed', userId);
+    return new AppError(code);
   }
 }

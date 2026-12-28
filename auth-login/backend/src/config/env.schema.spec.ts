@@ -73,6 +73,15 @@ describe('parseEnv', () => {
       expect(() => parseEnv({ ...production, ...unsafe })).toThrow(`- ${problem} when NODE_ENV=production`);
       expect(() => parseEnv({ ...valid, ...unsafe })).not.toThrow();
     });
+
+    it.each([
+      ['APP_URL', { APP_URL: 'app.example.com' }],
+      ['GOOGLE_REDIRECT_URI', { ...google, GOOGLE_REDIRECT_URI: 'app.example.com/api/auth/google/callback' }],
+    ])('names %s when it has no scheme', (name, unreadable) => {
+      expect(() => parseEnv({ ...production, ...unreadable })).toThrow(
+        `Invalid environment configuration:\n- ${name}: Invalid URL`,
+      );
+    });
   });
 
   it('recognizes the published administrator password', () => {
