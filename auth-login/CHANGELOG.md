@@ -16,12 +16,17 @@ Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
 
 ### Quitado
 
-- Código sin uso: `tokenSchema` y `TokenInput` del contrato, `buttonVariants`, la variante `secondary` del botón (era igual a `outline`), `useLogout` en el índice de `features/auth` los colores `card-foreground`, `secondary` y `secondary-foreground`, y clases de shadcn/ui que no aplicaban a nada en el botón, el campo y la etiqueta.
+- Código sin uso: `tokenSchema` y `TokenInput` del contrato, `buttonVariants`, la variante `secondary` del botón (era igual a `outline`), `useLogout` en el índice de `features/auth`, los colores `card-foreground`, `secondary` y `secondary-foreground`, y clases de shadcn/ui que no aplicaban a nada en el botón, el campo y la etiqueta.
 - Restos de cuando el proyecto estaba vacío, en los `Dockerfile` y en el workflow.
 
 ### Al actualizar
 
-- Si tu app usa algo de lo quitado: `variant="outline"` en lugar de `secondary`, `LogoutButton` (o `useLogout` desde `features/auth/hooks/session`) y `text-foreground` o `bg-card` para los colores.
+- Si tu app usa algo de lo quitado:
+  - `variant="secondary"`: usá `outline`.
+  - `buttonVariants`: usá `<Button asChild>`.
+  - `useLogout`: usá `<LogoutButton />`, o importalo desde `features/auth/hooks/session`.
+  - `tokenSchema` y `TokenInput`: definilos en tu app.
+  - Colores: `text-foreground` en lugar de `card-foreground` y `secondary-foreground`, y `bg-card` en lugar de `secondary`.
 
 ## 0.6.0 (2026-12-28)
 
