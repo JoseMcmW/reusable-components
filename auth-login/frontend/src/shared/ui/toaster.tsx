@@ -34,10 +34,14 @@ export function Toaster() {
     };
     reserve();
     // Firefox and WebKit leave a control that is already partly in view where it is, also under the toast
+    // Only for the keyboard: moving the page under a pointer could make it miss what it is pressing. Not told by
+    // :focus-visible, which a text field also matches when it is clicked or tapped
+    let byKeyboard = false;
+    const onKey = () => (byKeyboard = true);
+    const onPointer = () => (byKeyboard = false);
     const reveal = ({ target }: FocusEvent) => {
       const control = target as HTMLElement;
-      // Only for the keyboard: moving the page under a pointer could make it miss what it is pressing
-      if (element.contains(control) || !control.matches(':focus-visible')) return;
+      if (!byKeyboard || element.contains(control)) return;
       requestAnimationFrame(() => {
         const box = control.getBoundingClientRect();
         const over = element.getBoundingClientRect();
@@ -46,6 +50,8 @@ export function Toaster() {
         if (hidden) window.scrollBy(0, Math.min(box.bottom - over.top + 8, box.top));
       });
     };
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onPointer, true);
     document.addEventListener('focusin', reveal);
     window.addEventListener('resize', reserve);
     // Controls measured in the middle of an entry motion seem lower than where they stay
@@ -56,6 +62,8 @@ export function Toaster() {
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     return () => {
       observer.disconnect();
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onPointer, true);
       document.removeEventListener('focusin', reveal);
       window.removeEventListener('resize', reserve);
       document.removeEventListener('animationend', reserve);

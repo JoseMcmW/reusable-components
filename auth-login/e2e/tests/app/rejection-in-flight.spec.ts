@@ -282,6 +282,27 @@ test('a control focused under the toast is scrolled out from under it, also if t
   await expect.poll(hidden).toBeLessThanOrEqual(0);
 });
 
+test('clicking a field partly under the toast does not move the page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 500 });
+  await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(paths.login);
+  await submitLogin(page, newEmail('nobody'), WRONG);
+  await expect(toast(page)).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+
+  // Leaves the lower half of the password field under the toast
+  const top = (await toast(page).boundingBox())!.y;
+  await passwordField(page).evaluate((element, y) => window.scrollBy(0, element.getBoundingClientRect().top + 24 - y), top);
+  const box = (await passwordField(page).boundingBox())!;
+  expect(box.y + box.height).toBeGreaterThan(top);
+  const before = await page.evaluate(() => window.scrollY);
+
+  await page.mouse.click(box.x + 20, box.y + 8);
+  await expect(passwordField(page)).toBeFocused();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
 test('with very large text on a short screen, the toast leaves room for the controls', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
