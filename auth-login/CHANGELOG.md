@@ -4,6 +4,32 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.6.1 (2026-12-28)
+
+Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
+
+### Cambiado
+
+- `@nestjs/cli` pasa a 12.1.0 y `overrides` fuerza `mysql2` 3.27.0: `npm audit` ya no informa avisos.
+- Los tests del backend esperan hasta 30 s cada uno, en lugar de 5: con la máquina ocupada fallaban por tiempo sin que hubiera un error.
+- El tamaño `icon` del botón mide 44 px, la medida con la que ya se mostraba el de la contraseña. Su ojo está con los demás íconos (`icons.tsx`) y usa el mismo grosor de línea.
+
+### Quitado
+
+- Código sin uso: `tokenSchema` y `TokenInput` del contrato, `buttonVariants`, la variante `secondary` del botón (era igual a `outline`), `useLogout` en el índice de `features/auth`, los colores `card-foreground`, `secondary` y `secondary-foreground`, y clases de shadcn/ui que no aplicaban a nada en el botón, el campo y la etiqueta.
+- Restos de cuando el proyecto estaba vacío, en los `Dockerfile` y en el workflow.
+
+### Al actualizar
+
+- Si tu app usa algo de lo quitado:
+  - `variant="secondary"`: usá `outline`.
+  - `buttonVariants`: usá `<Button asChild>`.
+  - `useLogout`: usá `<LogoutButton />`, o importalo desde `features/auth/hooks/session`.
+  - `tokenSchema` y `TokenInput`: definilos en tu app.
+  - Colores: `text-foreground` en lugar de `card-foreground` y `secondary-foreground`, y `bg-card` en lugar de `secondary`.
+- Los demás botones con `size="icon"` pasan de 32 a 44 px. Para conservar la medida: `className="size-8"`.
+- Las clases quitadas sí hacían algo en `<Input type="file">`, en un botón con un ícono marcado con `data-icon` y en una `Label` junto a un control deshabilitado (`peer` o `group`). Si usás alguno, volvé a agregarlas.
+
 ## 0.6.0 (2026-12-28)
 
 Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.

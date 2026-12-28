@@ -15,9 +15,6 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export const emailOnlySchema = z.object({ email: emailSchema });
 export type EmailOnlyInput = z.infer<typeof emailOnlySchema>;
 
-export const tokenSchema = z.object({ token: oneTimeTokenSchema });
-export type TokenInput = z.infer<typeof tokenSchema>;
-
 export const verifyEmailSchema = z.object({ token: oneTimeTokenSchema, password: currentPasswordSchema });
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 

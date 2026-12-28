@@ -9,6 +9,6 @@ export const authPages = {
 
 export { LogoutButton } from './components/LogoutButton';
 export { useAuthConfig } from './hooks/account';
-export { expireSession, useLogout, useMe } from './hooks/session';
+export { expireSession, useMe } from './hooks/session';
 export { loginPath, safeReturnTo } from './lib/return-to';
 export type { PublicUser, Role } from '@auth-login/contract';

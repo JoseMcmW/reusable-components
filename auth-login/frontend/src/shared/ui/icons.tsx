@@ -38,6 +38,19 @@ export const AlertIcon = icon(
     <path d="M12 8v5M12 16.5v.01" />
   </>,
 );
+const eye = (
+  <>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </>
+);
+export const EyeIcon = icon(eye);
+export const EyeOffIcon = icon(
+  <>
+    {eye}
+    <path d="M3 3l18 18" />
+  </>,
+);
 export const CheckIcon = icon(
   <>
     <circle cx="12" cy="12" r="9" />

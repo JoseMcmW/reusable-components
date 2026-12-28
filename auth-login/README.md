@@ -1,4 +1,4 @@
-# auth-login 0.6.0
+# auth-login 0.6.1
 
 Login listo para copiar a una app nueva, para no volver a planificarlo ni programarlo:
 
@@ -34,7 +34,7 @@ Versiones fijadas en `package-lock.json` al publicar la 0.1.0 (2026-12-05); la 0
 | Node.js | 26.14.0 (`.nvmrc`; `engines`: `>=26.14 <27`), npm 11 |
 | TypeScript | 6.0.3 (`strict`; no usar 7: `@nestjs/swagger` 12 no lo admite) |
 | NestJS | 12.6.3 (ESM), `@nestjs/swagger` 12.1.3, `@nestjs/throttler` 6.8.0 |
-| Prisma | 7.10.1 (no actualizar a la 8 mientras sea release candidate) |
+| Prisma | 7.10.1 (la 8 es un cambio mayor y no está probada con este componente) |
 | PostgreSQL | 18.7 |
 | Zod | 4.6.7 |
 | argon2 / openid-client / nodemailer | 0.45.2 / 6.9.1 / 10.6.3 |
@@ -373,7 +373,7 @@ Raíz. `contract` va primero: `npm run build --workspaces` respeta ese orden. `o
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
   },
-  "overrides": { "effect": "3.22.6" },
+  "overrides": { "effect": "3.22.6", "mysql2": "3.27.0" },
   "devDependencies": { "typescript": "~6.0.3" }
 }
 ```
@@ -415,7 +415,7 @@ Raíz. `contract` va primero: `npm run build --workspaces` respeta ese orden. `o
     "zod-openapi": "~6.0.3"
   },
   "devDependencies": {
-    "@nestjs/cli": "~12.0.15",
+    "@nestjs/cli": "~12.1.0",
     "@nestjs/schematics": "~12.0.0",
     "@nestjs/testing": "~12.6.3",
     "@types/cookie-parser": "~1.4.10",
@@ -602,8 +602,7 @@ Pantallas:
 Dependencias (estado al 2026-12-28):
 
 - La imagen de producción del backend incluye `prisma`, `@prisma/engines` y `effect` aunque se instale con `npm ci --omit=dev`: son dependencia opcional (peer) de `@prisma/client`.
-- `npm audit` (con dependencias de desarrollo) informa 2 avisos de severidad baja: `minimatch` 11.0.9 vía `@nestjs/cli` 12.0.15 ([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)). Solo afecta herramientas de desarrollo. `npm audit fix --force` propone bajar `@nestjs/cli` a 12.0.13: mejor esperar una versión nueva.
-- `npm audit`, también con `--omit=dev`, informa 2 avisos de severidad alta por la misma causa: `mysql2` 3.24.4 vía `prisma` 7.10.1 ([GHSA-f763-mv98-7rv9](https://github.com/advisories/GHSA-f763-mv98-7rv9), inyección SQL en servidores MySQL). Este componente solo se conecta a PostgreSQL, así que no usa ese código, aunque el paquete puede quedar en la imagen. No uses `npm audit fix --force`: baja `prisma` a la versión 6.
+- `npm audit` no informa avisos. Para lograrlo, `overrides` fuerza `mysql2` 3.27.0: `prisma` 7.10.1 pide la 3.24.4, que tiene uno de severidad alta ([GHSA-f763-mv98-7rv9](https://github.com/advisories/GHSA-f763-mv98-7rv9)). Este componente solo se conecta a PostgreSQL, así que no usa ese paquete. Sacá esa línea cuando Prisma lo actualice.
 - Scripts de instalación, a revisar antes de cambiar a una versión de npm que exija aprobarlos: `prisma`, `@prisma/engines` y `argon2` son necesarios (`fsevents` solo en macOS); el de `@scarf/scarf` (dependencia de Swagger UI) es telemetría y se puede negar.
 - El componente envejece: revisá versiones y vulnerabilidades antes de reutilizarlo.
 
