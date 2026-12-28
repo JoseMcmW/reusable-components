@@ -264,6 +264,56 @@ test('changing screens with the toast open leaves no room behind', async ({ page
   await expect(toast(page)).toBeVisible();
 });
 
+test('a control focused under the toast is scrolled out from under it, also if the browser does not', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(paths.login);
+  await submitLogin(page, newEmail('nobody'), WRONG);
+  await expect(toast(page)).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await passwordField(page).focus();
+  await page.keyboard.press('Shift');
+
+  // Without the browser's own scroll, as Firefox and WebKit do with what is already partly in view
+  const submit = button(page, texts.login.submit);
+  const hidden = async () => (await submit.boundingBox())!.y + 48 - (await toast(page).boundingBox())!.y;
+  expect(await hidden()).toBeGreaterThan(0);
+  await submit.evaluate((element) => element.focus({ preventScroll: true }));
+  await expect.poll(hidden).toBeLessThanOrEqual(0);
+});
+
+test('clicking a field partly under the toast does not move the page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 500 });
+  await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(paths.login);
+  await submitLogin(page, newEmail('nobody'), WRONG);
+  await expect(toast(page)).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+
+  // Leaves the lower half of the password field under the toast
+  const top = (await toast(page).boundingBox())!.y;
+  await passwordField(page).evaluate((element, y) => window.scrollBy(0, element.getBoundingClientRect().top + 24 - y), top);
+  const box = (await passwordField(page).boundingBox())!;
+  expect(box.y + box.height).toBeGreaterThan(top);
+  const before = await page.evaluate(() => window.scrollY);
+
+  await page.mouse.click(box.x + 20, box.y + 8);
+  await expect(passwordField(page)).toBeFocused();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
+test('with very large text on a short screen, the toast leaves room for the controls', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(paths.login);
+  await page.addStyleTag({ content: 'html { font-size: 32px }' });
+  await submitLogin(page, newEmail('nobody'), WRONG);
+  await expect(toast(page)).toBeVisible();
+  expect((await toast(page).boundingBox())!.height).toBeLessThanOrEqual(130);
+  await expect(button(page, texts.common.closeNotice)).toBeInViewport({ ratio: 1 });
+});
+
 test('a toast that covers nothing leaves the page as it was', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1200 });
   await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));

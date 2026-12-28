@@ -4,6 +4,15 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.4.5 (2026-12-27)
+
+Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
+
+### Corregido
+
+- Al recorrer la página con el teclado, un control que queda en parte bajo el aviso se desplaza hasta verse, también en Firefox y WebKit.
+- El aviso ocupa como máximo el 40 % del alto de la pantalla (o 4rem, si es más) y desplaza su texto, así con letra muy grande quedan a la vista los controles.
+
 ## 0.4.4 (2026-12-27)
 
 Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
