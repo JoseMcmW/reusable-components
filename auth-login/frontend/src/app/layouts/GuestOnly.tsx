@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useSearchParams } from 'react-router';
-import { safeReturnTo, useMe } from '@/features/auth';
+import { safeReturnTo, useAuthConfig, useMe } from '@/features/auth';
 import { LoadingState } from '@/shared/ui/loading-state';
 
 /**
@@ -8,10 +8,12 @@ import { LoadingState } from '@/shared/ui/loading-state';
  */
 export function GuestOnly() {
   const me = useMe();
+  // Asked together with the session and awaited: its button, arriving later, would push the form down
+  const config = useAuthConfig();
   const [searchParams] = useSearchParams();
 
   if (me.data) return <Navigate to={safeReturnTo(searchParams.get('returnTo'))} replace />;
   // Only the first check blocks: a later one must not discard what was typed
-  if (me.isPending && me.errorUpdateCount === 0) return <LoadingState />;
+  if ([me, config].some((query) => query.isPending && query.errorUpdateCount === 0)) return <LoadingState />;
   return <Outlet />;
 }

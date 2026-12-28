@@ -11,7 +11,7 @@ export function ProtectedLayout() {
       {(user) =>
         user ? (
           // Remounts the page when the identity changes: nothing rendered for another user survives
-          <main key={user.id} className="mx-auto grid min-h-dvh w-full max-w-120 content-center gap-5 px-6 py-16">
+          <main key={user.id} className="mx-auto grid min-h-dvh w-full max-w-120 grid-cols-[minmax(0,1fr)] content-center gap-5 px-6 py-16">
             <Outlet />
             <ThemeToggle />
           </main>

@@ -233,6 +233,32 @@ describe('LoginPage', () => {
     );
   });
 
+  it('shows the form together with Google, so that nothing moves when it is known', async () => {
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.get('*/api/auth/config', async () => {
+        await gate;
+        return HttpResponse.json({ googleEnabled: true });
+      }),
+    );
+    renderApp('/login');
+    expect(await screen.findByRole('status')).toBeInTheDocument();
+    expect(screen.queryByLabelText(texts.fields.email)).not.toBeInTheDocument();
+
+    answer();
+    expect(await screen.findByLabelText(texts.fields.email)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: texts.google.button })).toBeInTheDocument();
+  });
+
+  it('works without Google when that cannot be known', async () => {
+    server.use(http.get('*/api/auth/config', () => HttpResponse.error()));
+    renderApp('/login');
+
+    expect(await screen.findByLabelText(texts.fields.email)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: texts.google.button })).not.toBeInTheDocument();
+  });
+
   it('hides Google when it is disabled', async () => {
     api.googleEnabled = false;
     const requests = recordRequests();

@@ -25,6 +25,20 @@ export function effectiveTheme(): Theme {
   return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+/** Calls back when another tab changes the choice, once it is applied to this one. */
+export function onThemeChosenElsewhere(listener: () => void): () => void {
+  const onStorage = ({ key }: StorageEvent) => {
+    // Without a key, the whole storage was cleared
+    if (key !== null && key !== STORAGE_KEY) return;
+    const theme = storedTheme();
+    if (theme) document.documentElement.dataset.theme = theme;
+    else delete document.documentElement.dataset.theme;
+    listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => window.removeEventListener('storage', onStorage);
+}
+
 export function chooseTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
   try {

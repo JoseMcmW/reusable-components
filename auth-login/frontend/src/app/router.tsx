@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { authPages } from '@/features/auth';
 import { LoadingState } from '@/shared/ui/loading-state';
+import { Screens } from './layouts/AppShell';
 import { GuestOnly } from './layouts/GuestOnly';
 import { ProtectedLayout } from './layouts/ProtectedLayout';
 import { PublicLayout } from './layouts/PublicLayout';
@@ -16,6 +17,7 @@ const rootRedirect: RouteObject[] =
 /** The tests pass their own private pages, so that they do not depend on the ones of the application. */
 export const createRoutes = (pages: RouteObject[] = privatePages): RouteObject[] => [
   {
+    Component: Screens,
     ErrorBoundary: RouteErrorPage,
     HydrateFallback: () => <LoadingState fullScreen />,
     children: [

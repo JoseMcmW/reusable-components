@@ -21,6 +21,19 @@ export const link = (page: Page, name: string) => page.getByRole('link', { name,
 export const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
 export const googleButton = (page: Page) => link(page, texts.google.button);
 
+/** The page scrolls in its own container, above the toast. */
+export const scroller = (page: Page) => page.locator('#app-scroll');
+export const scrollTop = (page: Page) => scroller(page).evaluate((element) => element.scrollTop);
+export const scrollToStart = (page: Page) => scroller(page).evaluate((element) => void (element.scrollTop = 0));
+export const scrollToEnd = (page: Page) => scroller(page).evaluate((element) => void (element.scrollTop = element.scrollHeight));
+
+/** Colors transition when the theme or the hover state changes: wait a frame so they started, then until they end. */
+export async function settled(page: Page) {
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  // The background rings never stop: only the animations that end are waited for
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity));
+}
+
 export async function register(page: Page, email: string, password = PASSWORD) {
   await page.goto(paths.register);
   await emailField(page).fill(email);

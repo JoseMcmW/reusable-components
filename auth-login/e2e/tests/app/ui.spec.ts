@@ -9,6 +9,10 @@ import {
   newEmail,
   passwordField,
   register,
+  scroller,
+  scrollToEnd,
+  scrollTop,
+  settled,
   submitLogin,
 } from '../../support/app';
 import { expectAdminConfirmed, expectSignedInAs } from '../../support/home';
@@ -20,13 +24,6 @@ const { first } = ADMINS;
 /** The theme button is named after its action: "switch to <theme>" is there only while another theme is shown. */
 const themeToggle = (page: Page) =>
   page.getByRole('button', { name: new RegExp(`^(${texts.theme.light}|${texts.theme.dark})$`) });
-
-/** Colors transition when the theme or the hover state changes: wait a frame so they started, then until they end. */
-async function settled(page: Page) {
-  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-  // The background rings never stop: only the animations that end are waited for
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity));
-}
 
 async function showTheme(page: Page, theme: 'light' | 'dark') {
   await expect(themeToggle(page)).toBeVisible();
@@ -197,14 +194,14 @@ test('the theme button measures 20 px of icon and does not cover the content at 
   const content = await page.locator('main').evaluate((main) => {
     // The first thing the person sees: the top of the first child of the main content
     const rect = (main.firstElementChild as HTMLElement).getBoundingClientRect();
-    return { top: rect.top + window.scrollY, left: rect.left, right: rect.right };
+    return { top: rect.top, left: rect.left, right: rect.right };
   });
   expect(buttonBox).not.toBeNull();
   // The button sits at the top of the page: the content must start below it
   expect(content.top).toBeGreaterThanOrEqual(buttonBox!.y + buttonBox!.height);
   // It leaves with the page, so scrolled content never passes under it
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const scrolled = await page.evaluate(() => window.scrollY);
+  await scrollToEnd(page);
+  const scrolled = await scrollTop(page);
   expect(scrolled).toBeGreaterThan(0);
   expect((await toggle.boundingBox())!.y).toBeCloseTo(buttonBox!.y - scrolled, 0);
 });
@@ -219,9 +216,38 @@ test('a general error fits a small screen with large text', async ({ page }) => 
   expect((await page.getByTestId('toast').boundingBox())!.y).toBeGreaterThanOrEqual(0);
 });
 
+test('the arrow and page keys scroll from the start, before any click', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.goto(paths.login);
+  await expect(emailField(page)).toBeVisible();
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => scrollTop(page)).toBeGreaterThan(0);
+});
+
+test('a theme chosen in another tab applies to this one', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(paths.login);
+  await expect(button(page, texts.theme.dark)).toBeVisible();
+  const other = await page.context().newPage();
+  await other.emulateMedia({ colorScheme: 'light' });
+  await other.goto(paths.login);
+  await button(other, texts.theme.dark).click();
+
+  await expect(button(page, texts.theme.light)).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('the home page with very large text has no horizontal scroll at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await login(page, first.email, first.password);
+  await expectSignedInAs(page, first.email);
+  await page.addStyleTag({ content: 'html { font-size: 40px }' });
+  await expectNoHorizontalScroll(page, 'home');
+});
+
 async function expectNoHorizontalScroll(page: Page, name: string) {
-  const size = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, window: window.innerWidth }));
-  expect.soft(size.content, name).toBeLessThanOrEqual(size.window);
+  const size = await scroller(page).evaluate((element) => ({ content: element.scrollWidth, visible: element.clientWidth }));
+  expect.soft(size.content, name).toBeLessThanOrEqual(size.visible);
 }
 
 /** The brand panel appears from this width on. */

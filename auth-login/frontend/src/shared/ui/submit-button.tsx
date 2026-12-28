@@ -14,7 +14,7 @@ export function SubmitButton({ pending, pendingLabel, children, disabled, ...pro
 
   useEffect(() => {
     const focused = document.activeElement;
-    if (wasPending.current && !pending && (!focused || focused === document.body)) ref.current?.focus();
+    if (wasPending.current && !pending && (!focused || focused.contains(ref.current))) ref.current?.focus();
     wasPending.current = pending;
   }, [pending]);
 

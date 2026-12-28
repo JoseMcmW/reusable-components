@@ -4,7 +4,37 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
-## 0.4.5 (2026-12-27)
+## 0.5.0 (2026-12-28)
+
+Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos. Cambia el aspecto del aviso de error y quién desplaza la página: leé «Al actualizar».
+
+### Cambiado
+
+- El aviso de error ocupa su propia franja al pie de la pantalla, en lugar de flotar sobre la página. Ya no puede tapar un botón, un enlace ni un campo, y el formulario no se mueve cuando aparece o se va.
+- La página se desplaza dentro de `#app-scroll` (`frontend/src/app/layouts/AppShell.tsx`) y no en la ventana. Cada pantalla empieza arriba.
+- Al cambiar de pantalla, el foco pasa al título de la nueva: los lectores de pantalla la anuncian y el teclado sigue desde ahí.
+- El formulario de acceso espera la respuesta que dice si Google está activo, que se pide junto con la sesión. Así el botón ya no baja el formulario al aparecer. Si esa consulta falla, el formulario se muestra sin Google.
+- El tema elegido se aplica también en las otras pestañas abiertas.
+
+### Corregido
+
+- Al enviar con Enter desde «Entrar», el botón queda a la vista cuando aparece el error.
+- Si el aviso se cierra solo mientras tiene el foco, el foco vuelve a donde estaba.
+- Si el enlace de verificación no es válido, el foco pasa al mensaje.
+- El inicio no tiene desplazamiento horizontal a 320 px con letra muy grande.
+
+### Quitado
+
+- `shared/ui/alert.tsx` y los tamaños `xs`, `sm`, `lg`, `icon-xs`, `icon-sm` e `icon-lg` de `Button`, que el componente no usaba.
+
+### Al actualizar
+
+- En `App.tsx`, `<AppShell>` envuelve a `<RouterProvider>` y ya incluye `<Toaster />`: no lo montes aparte.
+- Si tu app usa `window.scrollTo`, `window.scrollY`, el evento `scroll` de la ventana o `<ScrollRestoration>`, pasalos al elemento `#app-scroll`.
+- Al volver atrás, la página empieza arriba: ya no se recupera la posición anterior.
+- Si tu app usa `Alert` o alguno de los tamaños quitados, conservá esos archivos.
+
+## 0.4.5 (2026-12-28)
 
 Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
 

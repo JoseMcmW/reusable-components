@@ -1,4 +1,4 @@
-# auth-login 0.4.5
+# auth-login 0.5.0
 
 Login listo para copiar a una app nueva, para no volver a planificarlo ni programarlo:
 
@@ -284,6 +284,7 @@ El envío se hace después de responder, en una cola en memoria, sin reintentos:
 | Tiempos y curva de las animaciones | `--ease-enter`, `--dur-enter`, `--dur-theme`, `--stagger`, `--press-scale` y `--press-dur` en `frontend/src/index.css` |
 | Aspecto de botones, campos, avisos y tarjeta | clases `ui-*` en `frontend/src/index.css` |
 | Composición de las pantallas de acceso | `frontend/src/app/layouts/PublicLayout.tsx`, `BrandPanel.tsx` y `Motif.tsx` (los anillos del fondo) |
+| Dónde se desplaza la página y dónde va el aviso de error | `frontend/src/app/layouts/AppShell.tsx`: la página se desplaza en `#app-scroll`, no en la ventana (tenelo en cuenta si usás `window.scrollTo` o `<ScrollRestoration>`) |
 | Páginas con sesión, incluida la de inicio | `frontend/src/app/private-pages.tsx` |
 | Ruta del inicio | `paths.home` en `frontend/src/app/routes.ts`; si no es `/`, `/` redirige ahí |
 | Cierre de sesión | `<LogoutButton />` de `@/features/auth`, en el lugar que quieras |
@@ -588,10 +589,16 @@ Funcionales:
 - La ruta `/admin` y `GET /api/admin/ping` son un ejemplo de rol; la autorización real es la del backend.
 - Las rutas de la API fuera de `/api` responden el 404 por defecto de Express (HTML), no el formato de error JSON.
 
-Dependencias (estado al 2026-12-05):
+Pantallas:
+
+- Se comprueban desde 320 px de ancho y con letra de hasta el 200 %. En pantallas muy bajas con esa letra, Firefox y Safari pueden dejar cortado en parte un campo al recorrer con Tab.
+- Al volver atrás, la página empieza arriba.
+
+Dependencias (estado al 2026-12-28):
 
 - La imagen de producción del backend incluye `prisma`, `@prisma/engines` y `effect` aunque se instale con `npm ci --omit=dev`: son dependencia opcional (peer) de `@prisma/client`.
-- `npm audit` (con dependencias de desarrollo) informa 2 avisos de severidad baja: `minimatch` 11.0.9 vía `@nestjs/cli` 12.0.15 ([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)). Solo afecta herramientas de desarrollo (`npm audit --omit=dev` no informa ninguna vulnerabilidad). `npm audit fix --force` propone bajar `@nestjs/cli` a 12.0.13: mejor esperar una versión nueva.
+- `npm audit` (con dependencias de desarrollo) informa 2 avisos de severidad baja: `minimatch` 11.0.9 vía `@nestjs/cli` 12.0.15 ([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)). Solo afecta herramientas de desarrollo. `npm audit fix --force` propone bajar `@nestjs/cli` a 12.0.13: mejor esperar una versión nueva.
+- `npm audit`, también con `--omit=dev`, informa 2 avisos de severidad alta por la misma causa: `mysql2` 3.24.4 vía `prisma` 7.10.1 ([GHSA-f763-mv98-7rv9](https://github.com/advisories/GHSA-f763-mv98-7rv9), inyección SQL en servidores MySQL). Este componente solo se conecta a PostgreSQL, así que no usa ese código, aunque el paquete puede quedar en la imagen. No uses `npm audit fix --force`: baja `prisma` a la versión 6.
 - Scripts de instalación, a revisar antes de cambiar a una versión de npm que exija aprobarlos: `prisma`, `@prisma/engines` y `argon2` son necesarios (`fsevents` solo en macOS); el de `@scarf/scarf` (dependencia de Swagger UI) es telemetría y se puede negar.
 - El componente envejece: revisá versiones y vulnerabilidades antes de reutilizarlo.
 
