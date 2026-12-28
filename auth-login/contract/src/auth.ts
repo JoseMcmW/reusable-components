@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod.js';
 import { emailSchema, PASSWORD_MAX_LENGTH, passwordSchema } from './common.js';
 
 const oneTimeTokenSchema = z.string().min(1).max(256);
