@@ -1,4 +1,4 @@
-# auth-login 0.5.0
+# auth-login 0.6.0
 
 Login listo para copiar a una app nueva, para no volver a planificarlo ni programarlo:
 
@@ -558,6 +558,10 @@ docker build -f frontend/Dockerfile --target prod --build-context workspace=. -t
   docker run --rm --env-file prod.env -e ADMIN_EMAIL=admin@tu-dominio.com -e ADMIN_PASSWORD=<contraseña> auth-api npm run seed:admin
   ```
 - **Web**: la imagen sirve solo los archivos estáticos en el puerto 8080 (con fallback de SPA). `/api` responde 404 ahí: el proxy o el hosting que va delante tiene que enviar `/api` a la API bajo el mismo dominio.
+- **Cabecera de seguridad**: la imagen web envía `Content-Security-Policy`, que impide cargar código de otros sitios y mostrar el login dentro de otra página. Si tu app usa analítica, imágenes o fuentes externas, agregá sus orígenes en `frontend/Dockerfile`. Si servís los archivos con otro hosting, configurá ahí la misma cabecera:
+  ```text
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  ```
 - `docker run --env-file` toma las comillas como parte del valor: en ese archivo escribí `MAIL_FROM` sin comillas.
 
 Antes de publicar:
@@ -566,6 +570,7 @@ Antes de publicar:
 - `COOKIE_SECRET` aleatorio y propio, contraseña de base de datos real, SMTP real.
 - `APP_URL` y `GOOGLE_REDIRECT_URI` con el dominio público.
 - `TRUST_PROXY` con el número de saltos reales.
+- `Content-Security-Policy` en la respuesta de las páginas, con los orígenes externos que use tu app.
 - Una sola instancia de la API (o cambiar el almacenamiento del límite de intentos).
 - Backups de PostgreSQL: son responsabilidad de la app. Para volver atrás, redesplegá la imagen anterior; Prisma no genera migraciones inversas, así que probá cada migración con un backup a mano.
 

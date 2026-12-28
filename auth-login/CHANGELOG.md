@@ -4,6 +4,20 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.6.0 (2026-12-28)
+
+Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
+
+### Agregado
+
+- La imagen web de producción envía `Content-Security-Policy`: solo carga lo que sirve el mismo origen y ninguna otra página puede mostrar el login adentro. El servidor de desarrollo no la envía.
+- Zod no genera código en el navegador (`contract/src/zod.ts`), porque esa cabecera no lo permite.
+
+### Al actualizar
+
+- Si tu app carga algo de otro origen (analítica, imágenes, fuentes), agregalo a la cabecera en `frontend/Dockerfile`.
+- Si servís el frontend con otro hosting, configurá la cabecera ahí (README, «Producción»).
+
 ## 0.5.0 (2026-12-28)
 
 Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos. Cambia el aspecto del aviso de error y quién desplaza la página: leé «Al actualizar».

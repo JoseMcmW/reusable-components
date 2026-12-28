@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod.js';
 
 export const errorCodeSchema = z.enum([
   'VALIDATION_ERROR',

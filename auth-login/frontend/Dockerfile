@@ -49,6 +49,17 @@ const types = {
   '.woff2': 'font/woff2',
 };
 
+// Only what this origin serves, and never inside a page of another one. An application that loads from elsewhere
+// (analytics, images, fonts) has to add it here
+const csp = [
+  "default-src 'self'",
+  "img-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 const isFile = (path) => stat(path).then((s) => s.isFile(), () => false);
 const reply = (res, status) => res.writeHead(status).end();
 
@@ -70,6 +81,7 @@ const server = createServer(async (req, res) => {
     'Content-Type': types[extname(file)] ?? 'application/octet-stream',
     'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
     'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': csp,
   });
   if (req.method === 'HEAD') return res.end();
   createReadStream(file).on('error', () => res.destroy()).pipe(res);
