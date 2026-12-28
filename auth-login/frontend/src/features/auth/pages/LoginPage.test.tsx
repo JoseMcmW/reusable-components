@@ -242,8 +242,12 @@ describe('LoginPage', () => {
         return HttpResponse.json({ googleEnabled: true });
       }),
     );
+    const requests = recordRequests();
     renderApp('/login');
-    expect(await screen.findByRole('status')).toBeInTheDocument();
+    await waitFor(() => expect(requests.map(({ call }) => call)).toContain('GET /api/auth/me'));
+    // The session is known by now; only the answer about Google is missing
+    await delay(50);
+    expect(screen.getByRole('status')).toBeInTheDocument();
     expect(screen.queryByLabelText(texts.fields.email)).not.toBeInTheDocument();
 
     answer();
@@ -253,10 +257,14 @@ describe('LoginPage', () => {
 
   it('works without Google when that cannot be known', async () => {
     server.use(http.get('*/api/auth/config', () => HttpResponse.error()));
+    const requests = recordRequests();
     renderApp('/login');
 
     expect(await screen.findByLabelText(texts.fields.email)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: texts.google.button })).not.toBeInTheDocument();
+    // Asked again, the button could still arrive and push the form down
+    await delay(50);
+    expect(requests.filter(({ call }) => call === 'GET /api/auth/config')).toHaveLength(1);
   });
 
   it('hides Google when it is disabled', async () => {

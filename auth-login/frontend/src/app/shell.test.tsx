@@ -51,13 +51,17 @@ describe('application shell', () => {
   });
 
   it('takes the focus to the title of each new screen, but not on arrival', async () => {
-    const { user } = renderApp(paths.login);
+    const { user, router } = renderApp(paths.login);
     const title = await screen.findByRole('heading', { name: texts.login.title });
     expect(title).not.toHaveFocus();
 
     await user.click(screen.getByRole('link', { name: texts.login.createAccount }));
 
     expect(await screen.findByRole('heading', { name: texts.register.title })).toHaveFocus();
+
+    // Also going back to the first one
+    await act(() => router.navigate(-1));
+    expect(await screen.findByRole('heading', { name: texts.login.title })).toHaveFocus();
   });
 
   it('starts each screen at its top, and can be scrolled with the keyboard on arrival', async () => {

@@ -206,6 +206,19 @@ test('the theme button measures 20 px of icon and does not cover the content at 
   expect((await toggle.boundingBox())!.y).toBeCloseTo(buttonBox!.y - scrolled, 0);
 });
 
+test('in the pages with a session the theme button also leaves with the page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 320 });
+  await login(page, first.email, first.password);
+  await expectSignedInAs(page, first.email);
+  await page.addStyleTag({ content: 'html { font-size: 32px }' });
+  const top = async () => (await themeToggle(page).boundingBox())!.y;
+  const before = await top();
+  await scrollToEnd(page);
+  const scrolled = await scrollTop(page);
+  expect(scrolled).toBeGreaterThan(0);
+  expect(await top()).toBeCloseTo(before - scrolled, 0);
+});
+
 test('a general error fits a small screen with large text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 });
   await page.route('**/api/auth/login', (route) => route.fulfill({ status: 500, json: {} }));

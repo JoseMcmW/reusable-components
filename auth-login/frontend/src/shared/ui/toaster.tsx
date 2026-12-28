@@ -32,8 +32,10 @@ function ToastCard({ toast }: { toast: Toast }) {
     });
     return () => {
       cancelAnimationFrame(frame);
-      // However it leaves, also on its own, the focus does not leave with it
-      if (card.contains(document.activeElement)) origin.current?.focus();
+      if (!card.contains(document.activeElement)) return;
+      // However it leaves, also on its own, the focus does not leave with it. Its origin may have left with its screen
+      const target = origin.current?.isConnected ? origin.current : document.querySelector<HTMLElement>('main h1');
+      target?.focus();
     };
   }, []);
 

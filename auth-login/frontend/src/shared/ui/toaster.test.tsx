@@ -61,6 +61,23 @@ test('leaving on its own, it gives the focus back', () => {
   expect(before).toHaveFocus();
 });
 
+test('when the screen it was reached from is gone, the focus goes to the title of the new one', () => {
+  const screens = (left: boolean) => (
+    <>
+      <main>{left ? <h1 tabIndex={-1}>new screen</h1> : <button type="button">before</button>}</main>
+      <Toaster />
+    </>
+  );
+  const { rerender } = render(screens(false));
+  act(() => screen.getByRole('button', { name: 'before' }).focus());
+  act(() => void showErrorToast('boom', { persist: true }));
+  act(() => screen.getByRole('button', { name: texts.common.closeNotice }).focus());
+
+  rerender(screens(true));
+  act(() => dismissToast());
+  expect(screen.getByRole('heading')).toHaveFocus();
+});
+
 test('dismissing by id leaves a newer toast alone', () => {
   render(<Toaster />);
   let first = 0;

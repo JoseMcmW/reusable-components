@@ -103,8 +103,11 @@
 }
 
 @layer components {
-  /* The page scrolls here, above the row of the toast (see AppShell). Focused controls keep room for their outline */
-  .ui-scroll { @apply min-h-0 flex-1 overflow-y-auto scroll-py-2 outline-none; }
+  /*
+   * The page scrolls here, above the row of the toast (see AppShell). Focused controls keep room for their outline.
+   * "relative" makes what is placed at a corner leave with the page; the gutter, that a scrollbar moves nothing.
+   */
+  .ui-scroll { @apply relative min-h-0 flex-1 overflow-y-auto scroll-py-2 outline-none; scrollbar-gutter: stable; }
 
   /* Stage of the access pages: brand on one side, the form on a raised card */
   .ui-stage {

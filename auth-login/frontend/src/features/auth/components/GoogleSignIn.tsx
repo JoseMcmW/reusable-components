@@ -17,7 +17,7 @@ function GoogleLogo() {
 
 /** Rendered only when the backend has Google enabled. */
 export function GoogleSignIn({ returnTo }: { returnTo: string }) {
-  const { data } = useAuthConfig();
+  const { data } = useAuthConfig({ retryOnMount: false });
 
   if (!data?.googleEnabled) return null;
 
