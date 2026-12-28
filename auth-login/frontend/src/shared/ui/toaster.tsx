@@ -34,6 +34,8 @@ export function Toaster() {
     };
     reserve();
     window.addEventListener('resize', reserve);
+    // Controls measured in the middle of an entry motion seem lower than where they stay
+    document.addEventListener('animationend', reserve);
     // The page under the toast can change while it stays, such as with a message that appears under a field
     // The content, not the size of the body: a page that centers it in the full height grows without the body changing
     const observer = new MutationObserver(reserve);
@@ -41,6 +43,7 @@ export function Toaster() {
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', reserve);
+      document.removeEventListener('animationend', reserve);
       root.removeProperty('--toast-room');
     };
   }, [toast]);

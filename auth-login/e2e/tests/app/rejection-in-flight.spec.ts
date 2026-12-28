@@ -249,6 +249,21 @@ test('messages that appear under the fields while the toast waits also get room'
   expect(submit.y + submit.height).toBeLessThanOrEqual((await toast(page).boundingBox())!.y);
 });
 
+test('changing screens with the toast open leaves no room behind', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 670 });
+  await page.goto(paths.login);
+  await submitLogin(page, newEmail('nobody'), WRONG);
+  await expect(toast(page)).toBeVisible();
+
+  await link(page, texts.login.createAccount).click();
+  await expect(page).toHaveURL((url) => url.pathname === paths.register);
+  // The screen enters with a motion: measured in the middle of it, its controls seem lower than they are
+  // Well within the 8 s of the toast: once it closes, the page is back to its height anyway
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+  await expect.poll(height, { timeout: 3_000 }).toBeLessThanOrEqual(670);
+  await expect(toast(page)).toBeVisible();
+});
+
 test('a toast that covers nothing leaves the page as it was', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1200 });
   await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
