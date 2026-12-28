@@ -111,7 +111,7 @@ model OAuthAccount {
 }
 ```
 
-Limpieza de sesiones y tokens vencidos: se borran al leerlos vencidos; un job periódico queda fuera del MVP (limitación documentada).
+Limpieza: una sesión vencida se borra al intentar usarla y cuando su dueño vuelve a entrar; los tokens de un tipo, al emitir otro. No hay job periódico: queda lo de quien no vuelve (limitación documentada).
 
 ## Auth y permisos
 
@@ -181,6 +181,7 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
      - **Existe y está verificado** → crea `OAuthAccount` y vincula **solo si Google es autoritativo para el email**: el email termina en `@gmail.com`, o el ID token trae `hd` igual al dominio del email (comparación sin distinguir mayúsculas). Si no lo es, no vincula ni crea sesión y rechaza (`google_link_requires_password`).
      - **Existe y NO está verificado** → posible pre-registro de un atacante: vincula, marca verificado, **anula `passwordHash`**, borra todas las sesiones y tokens pendientes. El dueño real puede definir contraseña con "recuperar contraseña".
      - **Ya tiene otra cuenta Google vinculada** (otro `sub`) → rechaza (`google_account_conflict`).
+     - Al vincular Google a una cuenta que ya existía, se avisa a su dueño por correo.
   4. Crea sesión (misma cookie que el login) y redirige a `APP_URL + returnTo`.
 - Errores del callback: redirige a `APP_URL/login?error=<code>` con `code` en `google_failed`, `google_email_not_verified`, `google_account_conflict`, `google_disabled`, `google_link_requires_password`, `google_rate_limited`. Nunca muestra detalles técnicos.
 - Al superar el rate limit, `/auth/google` y `/auth/google/callback` responden `302 APP_URL/login?error=google_rate_limited` con `Retry-After` (no JSON, porque son navegaciones del navegador). El callback borra la cookie `oauth` también en este caso.
@@ -188,7 +189,7 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
 
 ### Roles
 - `user` (por defecto) y `admin`. `@Roles('admin')` + `RolesGuard` (después de `SessionGuard`) → `403 FORBIDDEN`.
-- Primer admin: `npm run seed:admin -w backend` con `ADMIN_EMAIL` y `ADMIN_PASSWORD`; crea el usuario verificado como admin. Si existe y no es admin o no está verificado, lo promueve **redefiniendo la contraseña** con `ADMIN_PASSWORD`, lo marca verificado y borra sus sesiones y tokens. Si ya es admin verificado no cambia nada (e informa que `ADMIN_PASSWORD` se ignora). Idempotente.
+- Primer admin: `npm run seed:admin -w backend` con `ADMIN_EMAIL` y `ADMIN_PASSWORD`; crea el usuario verificado como admin. Si existe y no es admin o no está verificado, lo promueve **redefiniendo la contraseña** con `ADMIN_PASSWORD`, lo marca verificado y borra sus sesiones y tokens. Si ya es admin verificado no cambia nada (e informa que `ADMIN_PASSWORD` se ignora). Idempotente. En producción no acepta la contraseña de `.env.example`.
 - Frontend: `RequireRole` en la ruta padre `/admin`; la autorización real es la del backend.
 
 ## Endpoints (entrada, salida, errores)
