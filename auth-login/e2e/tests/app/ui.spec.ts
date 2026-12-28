@@ -185,6 +185,8 @@ test('without a chosen theme the button follows the system while the page is ope
 test('the theme button measures 20 px of icon and does not cover the content at 320 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 });
   await page.goto(paths.login);
+  // While the session loads there is only a short notice, with nothing to scroll
+  await expect(emailField(page)).toBeVisible();
   const toggle = themeToggle(page);
   await expect(toggle).toBeVisible();
   const icon = await toggle.locator('svg').boundingBox();
