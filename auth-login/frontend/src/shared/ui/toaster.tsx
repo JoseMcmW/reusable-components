@@ -33,6 +33,20 @@ export function Toaster() {
       else root.removeProperty('--toast-room');
     };
     reserve();
+    // Firefox and WebKit leave a control that is already partly in view where it is, also under the toast
+    const reveal = ({ target }: FocusEvent) => {
+      const control = target as HTMLElement;
+      // Only for the keyboard: moving the page under a pointer could make it miss what it is pressing
+      if (element.contains(control) || !control.matches(':focus-visible')) return;
+      requestAnimationFrame(() => {
+        const box = control.getBoundingClientRect();
+        const over = element.getBoundingClientRect();
+        const hidden = box.bottom > over.top && box.left < over.right && box.right > over.left;
+        // Never so far that the top of the control leaves the screen
+        if (hidden) window.scrollBy(0, Math.min(box.bottom - over.top + 8, box.top));
+      });
+    };
+    document.addEventListener('focusin', reveal);
     window.addEventListener('resize', reserve);
     // Controls measured in the middle of an entry motion seem lower than where they stay
     document.addEventListener('animationend', reserve);
@@ -42,6 +56,7 @@ export function Toaster() {
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     return () => {
       observer.disconnect();
+      document.removeEventListener('focusin', reveal);
       window.removeEventListener('resize', reserve);
       document.removeEventListener('animationend', reserve);
       root.removeProperty('--toast-room');
@@ -73,7 +88,7 @@ export function Toaster() {
             // Without one, as when the window gets the focus back, the last known origin is kept
             if (from && !event.currentTarget.contains(from)) origin.current = { toast: toast.id, element: from };
           }}
-          className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] max-w-90 overflow-y-auto cursor-pointer items-start gap-3 rounded-2xl border border-destructive/50 bg-card px-4 py-3.5 text-sm shadow-xl wrap-anywhere"
+          className="pointer-events-auto flex max-h-[max(40dvh,4rem)] max-w-90 overflow-y-auto cursor-pointer items-start gap-3 rounded-2xl border border-destructive/50 bg-card px-4 py-3.5 text-sm shadow-xl wrap-anywhere"
         >
           {/* A narrow toast, such as with large text on a small screen, gives the room of the icon to the message */}
           <AlertIcon className="text-destructive @max-[14rem]:hidden" />
