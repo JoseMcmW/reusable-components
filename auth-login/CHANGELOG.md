@@ -11,11 +11,16 @@ Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
 ### Agregado
 
 - La imagen web de producción envía `Content-Security-Policy`: solo carga lo que sirve el mismo origen y ninguna otra página puede mostrar el login adentro. El servidor de desarrollo no la envía.
-- Zod no genera código en el navegador (`contract/src/zod.ts`), porque esa cabecera no lo permite.
+- Zod no genera código en el navegador (`contract/src/zod.ts`), porque esa cabecera no lo permite. Los esquemas importan `z` desde ahí y el lint lo exige.
+
+### Cambiado
+
+- El servidor de la imagen web pasa del `Dockerfile` a `frontend/server.mjs`, para poder probarlo.
 
 ### Al actualizar
 
-- Si tu app carga algo de otro origen (analítica, imágenes, fuentes), agregalo a la cabecera en `frontend/Dockerfile`.
+- Si tu app carga algo de otro origen (analítica, imágenes, fuentes), agregalo a la cabecera en `frontend/server.mjs` y en `frontend/server.test.ts`.
+- Si agregaste esquemas al contrato, importá `z` desde `./zod.js` y no desde `zod`.
 - Si servís el frontend con otro hosting, configurá la cabecera ahí (README, «Producción»).
 
 ## 0.5.0 (2026-12-28)

@@ -558,7 +558,7 @@ docker build -f frontend/Dockerfile --target prod --build-context workspace=. -t
   docker run --rm --env-file prod.env -e ADMIN_EMAIL=admin@tu-dominio.com -e ADMIN_PASSWORD=<contraseña> auth-api npm run seed:admin
   ```
 - **Web**: la imagen sirve solo los archivos estáticos en el puerto 8080 (con fallback de SPA). `/api` responde 404 ahí: el proxy o el hosting que va delante tiene que enviar `/api` a la API bajo el mismo dominio.
-- **Cabecera de seguridad**: la imagen web envía `Content-Security-Policy`, que impide cargar código de otros sitios y mostrar el login dentro de otra página. Si tu app usa analítica, imágenes o fuentes externas, agregá sus orígenes en `frontend/Dockerfile`. Si servís los archivos con otro hosting, configurá ahí la misma cabecera:
+- **Cabecera de seguridad**: la imagen web envía `Content-Security-Policy`, que impide cargar código de otros sitios y mostrar el login dentro de otra página. Si tu app usa analítica, imágenes o fuentes externas, agregá sus orígenes en `frontend/server.mjs` y en su prueba. Si servís los archivos con otro hosting, configurá ahí la misma cabecera:
   ```text
   Content-Security-Policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   ```
