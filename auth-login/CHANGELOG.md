@@ -25,6 +25,7 @@ Sin cambios en la base de datos ni en las rutas. Cambian la configuración que s
 ### Corregido
 
 - Los tokens usados y las sesiones vencidas ya no se acumulan: se borran al emitir un token nuevo y al volver a entrar.
+- `docker compose up --wait` espera hasta 6 minutos a que terminen de instalarse las dependencias, en lugar de 3: en una máquina ocupada daba por fallido el primer arranque.
 
 ### Al actualizar
 
