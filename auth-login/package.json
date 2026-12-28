@@ -1,6 +1,6 @@
 {
   "name": "auth-login",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -20,7 +20,8 @@
     "test:e2e": "node e2e/run.mjs"
   },
   "overrides": {
-    "effect": "3.22.6"
+    "effect": "3.22.6",
+    "mysql2": "3.27.0"
   },
   "devDependencies": {
     "@eslint/js": "~10.0.1",

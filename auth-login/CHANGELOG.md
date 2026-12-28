@@ -4,6 +4,25 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.6.1 (2026-12-28)
+
+Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
+
+### Cambiado
+
+- `@nestjs/cli` pasa a 12.1.0 y `overrides` fuerza `mysql2` 3.27.0: `npm audit` ya no informa avisos.
+- Los tests del backend esperan hasta 30 s cada uno, en lugar de 5: con la máquina ocupada fallaban por tiempo sin que hubiera un error.
+- El tamaño `icon` del botón mide 44 px, la medida con la que ya se mostraba el de la contraseña. Su ojo está con los demás íconos (`icons.tsx`) y usa el mismo grosor de línea.
+
+### Quitado
+
+- Código sin uso: `tokenSchema` y `TokenInput` del contrato, `buttonVariants`, la variante `secondary` del botón (era igual a `outline`), `useLogout` en el índice de `features/auth` los colores `card-foreground`, `secondary` y `secondary-foreground`, y clases de shadcn/ui que no aplicaban a nada en el botón, el campo y la etiqueta.
+- Restos de cuando el proyecto estaba vacío, en los `Dockerfile` y en el workflow.
+
+### Al actualizar
+
+- Si tu app usa algo de lo quitado: `variant="outline"` en lugar de `secondary`, `LogoutButton` (o `useLogout` desde `features/auth/hooks/session`) y `text-foreground` o `bg-card` para los colores.
+
 ## 0.6.0 (2026-12-28)
 
 Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.

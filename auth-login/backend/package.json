@@ -1,6 +1,6 @@
 {
   "name": "@auth-login/backend",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -35,7 +35,7 @@
     "zod-openapi": "~6.0.3"
   },
   "devDependencies": {
-    "@nestjs/cli": "~12.0.15",
+    "@nestjs/cli": "~12.1.0",
     "@nestjs/schematics": "~12.0.0",
     "@nestjs/testing": "~12.6.3",
     "@types/cookie-parser": "~1.4.10",

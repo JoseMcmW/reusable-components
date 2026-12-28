@@ -57,26 +57,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # "npm run --workspaces" fails when no workspace exists yet
-      - name: Detect workspaces
-        id: workspaces
-        run: |
-          found=false
-          for w in contract backend frontend e2e; do
-            if [ -f "$w/package.json" ]; then found=true; fi
-          done
-          echo "found=$found" >> "$GITHUB_OUTPUT"
-          if [ "$found" = false ]; then
-            echo "::notice::No workspaces yet: lint, typecheck, tests and build are skipped"
-          fi
-
       # --if-present would silently skip a missing script and leave the job green.
       # e2e has no "test" nor "build": its suite needs the whole environment and runs in the "e2e" job.
       - name: Require workspace scripts
-        if: steps.workspaces.outputs.found == 'true'
         run: |
           node -e '
-            const { existsSync, readFileSync } = require("node:fs");
+            const { readFileSync } = require("node:fs");
             const base = ["lint", "typecheck", "test", "build"];
             const required = {
               contract: base,
@@ -86,9 +72,7 @@ jobs:
             };
             let failed = false;
             for (const [workspace, names] of Object.entries(required)) {
-              const file = `${workspace}/package.json`;
-              if (!existsSync(file)) continue;
-              const scripts = JSON.parse(readFileSync(file, "utf8")).scripts ?? {};
+              const scripts = JSON.parse(readFileSync(`${workspace}/package.json`, "utf8")).scripts ?? {};
               const missing = names.filter((name) => !scripts[name]);
               if (missing.length) {
                 console.log(`::error::${workspace} is missing required scripts: ${missing.join(", ")}`);
@@ -100,27 +84,21 @@ jobs:
 
       # The other workspaces import the compiled contract
       - name: Build contract
-        if: steps.workspaces.outputs.found == 'true'
-        run: if [ -f contract/package.json ]; then npm run build -w contract; fi
+        run: npm run build -w contract
 
       - name: Lint
-        if: steps.workspaces.outputs.found == 'true'
         run: npm run lint
 
       - name: Typecheck
-        if: steps.workspaces.outputs.found == 'true'
         run: npm run typecheck
 
       - name: Apply migrations
-        if: steps.workspaces.outputs.found == 'true'
-        run: if [ -f backend/package.json ]; then npm run db:migrate -w backend; fi
+        run: npm run db:migrate -w backend
 
       - name: Test
-        if: steps.workspaces.outputs.found == 'true'
         run: npm test
 
       - name: Build
-        if: steps.workspaces.outputs.found == 'true'
         run: npm run build
 
       # component-only:start
@@ -157,45 +135,19 @@ jobs:
         run: docker compose build
 
       - name: Build backend production image
-        run: |
-          if [ -f backend/package.json ]; then
-            docker build -f backend/Dockerfile --target prod --build-context workspace=. backend
-          else
-            echo "::notice::backend workspace not present yet"
-          fi
+        run: docker build -f backend/Dockerfile --target prod --build-context workspace=. backend
 
       - name: Build frontend production image
-        run: |
-          if [ -f frontend/package.json ]; then
-            docker build -f frontend/Dockerfile --target prod --build-context workspace=. frontend
-          else
-            echo "::notice::frontend workspace not present yet"
-          fi
+        run: docker build -f frontend/Dockerfile --target prod --build-context workspace=. frontend
 
       # Containers run as uid 1000, which differs from the runner user that owns the checkout.
       # Runs after the production builds so the relaxed modes do not end up in those images.
       - name: Make the bind mount writable
         run: chmod -R a+rwX .
 
-      # Services whose workspace exists must become healthy; the others only idle
       - name: Start the environment
         run: |
-          docker compose up -d --wait db mail
-          docker compose up -d
-          ready=""
-          idle=""
-          if [ -f backend/package.json ]; then ready="$ready api"; else idle="$idle api"; fi
-          if [ -f frontend/package.json ]; then ready="$ready web"; else idle="$idle web"; fi
-          if [ -n "$ready" ]; then
-            # --no-deps: waiting for web must not require an api that has no workspace yet
-            docker compose up -d --no-deps --wait --wait-timeout 300 $ready || { docker compose ps -a; docker compose logs $ready; exit 1; }
-          fi
-          if [ -n "$idle" ]; then
-            sleep 10
-            for s in $idle; do
-              docker compose ps --status running --services | grep -qx "$s" || { docker compose logs "$s"; exit 1; }
-            done
-          fi
+          docker compose up -d --wait --wait-timeout 300 || { docker compose ps -a; docker compose logs api web; exit 1; }
           docker compose ps
 
       - name: Stop the environment

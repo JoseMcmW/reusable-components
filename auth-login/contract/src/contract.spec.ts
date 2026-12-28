@@ -10,7 +10,6 @@ import {
   publicUserSchema,
   registerSchema,
   resetPasswordSchema,
-  tokenSchema,
   verifyEmailSchema,
 } from './index.js';
 
@@ -75,15 +74,6 @@ describe('verifyEmailSchema', () => {
     expect(verifyEmailSchema.safeParse({ token: 'token', password: 'a'.repeat(129) }).success).toBe(false);
     expect(verifyEmailSchema.safeParse({ token: 'token' }).success).toBe(false);
     expect(verifyEmailSchema.safeParse({ password: 'x' }).success).toBe(false);
-  });
-});
-
-describe('tokenSchema', () => {
-  it('requires a non-empty token of bounded length', () => {
-    expect(tokenSchema.safeParse({ token: 'a'.repeat(43) }).success).toBe(true);
-    expect(tokenSchema.safeParse({ token: '' }).success).toBe(false);
-    expect(tokenSchema.safeParse({ token: 'a'.repeat(257) }).success).toBe(false);
-    expect(tokenSchema.safeParse({}).success).toBe(false);
   });
 });
 
