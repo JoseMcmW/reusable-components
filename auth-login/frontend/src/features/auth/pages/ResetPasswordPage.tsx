@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { paths } from '@/app/routes';
 import { isApiError } from '@/shared/lib/api-error';
+import { ErrorToast } from '@/shared/ui/error-toast';
 import { FormField } from '@/shared/ui/form-field';
 import { PageHeading } from '@/shared/ui/page-heading';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -16,7 +17,7 @@ import { texts } from '@/shared/content/texts';
 export function ResetPasswordPage() {
   const token = useLinkToken();
   const reset = useResetPassword();
-  const { register, handleSubmit, formState, showFieldErrors } = useContractForm(resetPasswordSchema, {
+  const { register, handleSubmit, formState, showFieldErrors, untold } = useContractForm(resetPasswordSchema, {
     token,
     password: '',
   });
@@ -55,6 +56,7 @@ export function ResetPasswordPage() {
     <>
       <PageHeading title={texts.reset.title} description={texts.reset.description} />
       <FormError error={reset.error} />
+      {untold && <ErrorToast {...untold} />}
       <form
         noValidate
         className="grid gap-4"

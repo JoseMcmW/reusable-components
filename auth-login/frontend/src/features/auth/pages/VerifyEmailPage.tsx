@@ -18,7 +18,7 @@ import { texts } from '@/shared/content/texts';
 export function VerifyEmailPage() {
   const token = useLinkToken();
   const verification = useVerifyEmail();
-  const { register, handleSubmit, formState, getValues, showFieldErrors, rejectPassword, untold } = useContractForm(verifyEmailSchema, {
+  const { register, handleSubmit, formState, showFieldErrors, rejectPassword, untold } = useContractForm(verifyEmailSchema, {
     token,
     password: '',
   });
@@ -32,8 +32,8 @@ export function VerifyEmailPage() {
     isApiError(error, 'INVALID_OR_EXPIRED_TOKEN') ||
     (isApiError(error, 'VALIDATION_ERROR') && !error.details.some(({ path }) => path === 'password'));
 
-  function onError(error: Error, sent: { token: string; password: string }) {
-    if (isApiError(error, 'INVALID_CREDENTIALS')) rejectPassword(error, texts.verification.wrongPassword, sent);
+  function onError(error: Error) {
+    if (isApiError(error, 'INVALID_CREDENTIALS')) rejectPassword(error, texts.verification.wrongPassword);
     else showFieldErrors(error);
   }
 
@@ -52,14 +52,11 @@ export function VerifyEmailPage() {
     return (
       <>
         {!wrongPassword && <FormError error={error} />}
-        {untold && untold.error === error && <ErrorToast {...untold} />}
+        {untold && <ErrorToast {...untold} />}
         <form
           noValidate
           className="grid gap-4"
-          onSubmit={handleSubmit((values) => {
-            const sent = getValues();
-            verification.mutate(values, { onError: (error) => onError(error, sent) });
-          })}
+          onSubmit={handleSubmit((values) => verification.mutate(values, { onError }))}
         >
           <FormField
             label={texts.fields.password}

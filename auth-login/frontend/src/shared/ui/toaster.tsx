@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { dismissToast, getToast, subscribeToToast } from '../lib/toast';
 import { texts } from '../content/texts';
 import { AlertIcon, CloseIcon } from './icons';
@@ -19,11 +19,42 @@ export function Toaster() {
     if (hadFocus && origin.current?.toast === toast?.id) origin.current?.element.focus();
   }, [toast]);
 
+  // The toast lies over the bottom of the page. When a control reaches under it, index.css gives room to scroll past
+  useLayoutEffect(() => {
+    const element = toastRef.current;
+    if (!element) return;
+    const root = document.documentElement.style;
+    const reserve = () => {
+      const room = element.offsetHeight + 24;
+      const top = window.innerHeight - room;
+      const controls = [...document.querySelectorAll('main :is(a[href], button, input)')];
+      const covered = controls.some((control) => control.getBoundingClientRect().bottom + window.scrollY > top);
+      if (covered) root.setProperty('--toast-room', `${room}px`);
+      else root.removeProperty('--toast-room');
+    };
+    reserve();
+    window.addEventListener('resize', reserve);
+    // Controls measured in the middle of an entry motion seem lower than where they stay
+    document.addEventListener('animationend', reserve);
+    // The page under the toast can change while it stays, such as with a message that appears under a field
+    // The content, not the size of the body: a page that centers it in the full height grows without the body changing
+    const observer = new MutationObserver(reserve);
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', reserve);
+      document.removeEventListener('animationend', reserve);
+      root.removeProperty('--toast-room');
+    };
+  }, [toast]);
+
   useEffect(() => {
     if (!toast) return;
     const onKeyDown = (event: KeyboardEvent) => {
       // Not the Escape that cancels a composition (IME), nor the repeats of a held key
-      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && !event.repeat) close();
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
+      // Safari tells the Escape of a composition only by its key code
+      if (!event.isComposing && event.keyCode !== 229) close();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);

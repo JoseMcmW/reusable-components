@@ -91,6 +91,9 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+  /* While a toast covers a control, it can still be scrolled or tabbed into view (see toaster.tsx) */
+  html { scroll-padding-bottom: var(--toast-room, 0px); }
+  body { padding-bottom: var(--toast-room, 0px); }
   /* One focus style for every control and for the messages that receive focus */
   :focus-visible {
     outline: 2px solid var(--ring);

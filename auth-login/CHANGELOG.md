@@ -4,6 +4,21 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.4.4 (2026-12-27)
+
+Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
+
+### Corregido
+
+- Cuando el aviso tapa un botón, un enlace o un campo, se puede alcanzar desplazando la página o con el teclado.
+- Un nuevo intento, también el frenado por la validación del navegador, quita cualquier aviso del anterior.
+- Un valor que el servidor rechazó por inválido tampoco se marca si se editó mientras la respuesta estaba en camino.
+- En Safari, el Escape que cancela una composición de texto (IME) no cierra el aviso.
+
+### Pruebas
+
+- E2E nuevas del rechazo de campos editados en vuelo (`rejection-in-flight.spec.ts`).
+
 ## 0.4.3 (2026-12-27)
 
 Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.

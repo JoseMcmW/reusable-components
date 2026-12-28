@@ -7,6 +7,7 @@ import { renderApp } from '@/test/render-app';
 import { expectToast } from '@/test/toast';
 import { recordRequests, server } from '@/test/server';
 import { texts } from '@/shared/content/texts';
+import { getToast } from '@/shared/lib/toast';
 
 async function submit(user: UserEvent, password: string) {
   await user.type(await screen.findByLabelText(texts.fields.password), password);
@@ -84,6 +85,10 @@ describe('VerifyEmailPage', () => {
     await expectToast(texts.verification.wrongPassword);
     expect(screen.getByLabelText(texts.fields.password)).toBeValid();
     expect(screen.getByText(texts.verification.wrongPasswordHelp)).toBeInTheDocument();
+
+    server.use(http.post('*/api/auth/email/verify', () => delay('infinite')));
+    await user.click(screen.getByRole('button', { name: texts.verification.submit }));
+    await waitFor(() => expect(getToast()).toBeNull());
   });
 
   it('links to password recovery after a wrong password', async () => {

@@ -93,6 +93,7 @@ test('Escape from elsewhere closes it without moving the focus', () => {
 test.each([
   ['a composition', { isComposing: true }],
   ['a held key', { repeat: true }],
+  ['a composition in Safari', { keyCode: 229 }],
 ])('the Escape of %s leaves it open', (_name, init) => {
   render(page(new Error('first')));
 

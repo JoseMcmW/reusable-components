@@ -21,7 +21,7 @@ import { texts } from '@/shared/content/texts';
 export function LoginPage() {
   const [searchParams] = useSearchParams();
   const login = useLogin();
-  const { register, handleSubmit, formState, getValues, clearErrors, showFieldErrors, rejectPassword, untold } = useContractForm(loginSchema, {
+  const { register, handleSubmit, formState, clearErrors, showFieldErrors, rejectPassword, untold } = useContractForm(loginSchema, {
     email: '',
     password: '',
   });
@@ -34,8 +34,8 @@ export function LoginPage() {
   // The API does not say which of the two is wrong, so both are marked and the message stays generic
   const rejected = formState.errors.password?.type === 'rejected';
 
-  function onError(error: Error, sent: { email: string; password: string }) {
-    if (isApiError(error, 'INVALID_CREDENTIALS')) rejectPassword(error, errorMessage(error), sent);
+  function onError(error: Error) {
+    if (isApiError(error, 'INVALID_CREDENTIALS')) rejectPassword(error, errorMessage(error));
     else showFieldErrors(error);
   }
 
@@ -44,16 +44,13 @@ export function LoginPage() {
       <PageHeading title={texts.login.title} description={texts.login.description} />
       {oauthError && <StatusMessage tone="error">{oauthError}</StatusMessage>}
       {!isApiError(login.error, 'INVALID_CREDENTIALS') && <FormError error={login.error} />}
-      {untold && untold.error === login.error && <ErrorToast {...untold} />}
+      {untold && <ErrorToast {...untold} />}
       {unverifiedEmail && <ResendVerificationButton key={unverifiedEmail} email={unverifiedEmail} />}
       <GoogleSignIn returnTo={safeReturnTo(searchParams.get('returnTo'))} />
       <form
         noValidate
         className="grid gap-4"
-        onSubmit={handleSubmit((values) => {
-          const sent = getValues();
-          login.mutate(values, { onError: (error) => onError(error, sent) });
-        })}
+        onSubmit={handleSubmit((values) => login.mutate(values, { onError }))}
       >
         <FormField
           label={texts.fields.email}

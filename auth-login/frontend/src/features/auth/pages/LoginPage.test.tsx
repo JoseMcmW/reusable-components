@@ -134,6 +134,60 @@ describe('LoginPage', () => {
     await waitFor(() => expect(getToast()).toBeNull());
   });
 
+  it('drops the waiting toast also when the browser stops the next attempt', async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.post('*/api/auth/login', async () => {
+        await answered;
+        return apiError('INVALID_CREDENTIALS');
+      }),
+    );
+    const { user } = await signIn('/login', 'user@example.com');
+    await user.type(password(), 'x');
+    answer();
+    await expectToast(texts.errors.INVALID_CREDENTIALS);
+
+    await user.clear(password());
+    await user.click(screen.getByRole('button', { name: texts.login.submit }));
+
+    await waitFor(() => expect(getToast()).toBeNull());
+    expect(password()).toHaveAccessibleDescription(texts.validation.passwordRequired);
+  });
+
+  it.each(['INTERNAL_ERROR', 'INVALID_CREDENTIALS'] as const)(
+    'drops the toast of %s when the browser stops the next attempt',
+    async (code) => {
+      server.use(http.post('*/api/auth/login', () => apiError(code)));
+      const { user } = await signIn('/login', 'user@example.com');
+      await expectToast(texts.errors[code]);
+
+      await user.clear(password());
+      await user.click(screen.getByRole('button', { name: texts.login.submit }));
+
+      await waitFor(() => expect(getToast()).toBeNull());
+    },
+  );
+
+  it('does not mark a value the server rejected if it was edited meanwhile', async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.post('*/api/auth/login', async () => {
+        await answered;
+        return apiError('VALIDATION_ERROR', [{ path: 'email', message: 'Invalid' }]);
+      }),
+    );
+    const { user } = await signIn('/login', 'user@example.com');
+
+    await user.type(await email(), 'x');
+    answer();
+
+    await expectToast(texts.errors.VALIDATION_ERROR);
+    expect(await email()).toBeValid();
+    expect(screen.queryByText(texts.validation.emailInvalid)).not.toBeInTheDocument();
+  });
+
   it('tells the rate limit, with the time to wait, in a toast', async () => {
     await signIn('/login', 'limited@example.com');
 
