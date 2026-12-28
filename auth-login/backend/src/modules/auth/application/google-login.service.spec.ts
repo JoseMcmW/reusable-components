@@ -61,6 +61,8 @@ function setup(options: Options = {}) {
   const sessionRepository = { deleteAllForUser: vi.fn() };
   const tokens = { invalidateAll: vi.fn() };
   const sessions = { open: vi.fn().mockResolvedValue('session-token'), revoke: vi.fn() };
+  const mailer = { sendGoogleLinked: vi.fn(), sendGoogleClaimed: vi.fn() };
+  const events = { record: vi.fn() };
   const pending = new PendingAuthorizations(config);
   const service = new GoogleLoginService(
     google as unknown as GoogleOidcPort,
@@ -71,9 +73,9 @@ function setup(options: Options = {}) {
     sessions as unknown as SessionService,
     tokens as unknown as OneTimeTokenService,
     { run: (work: (tx: object) => unknown) => work({}) } as unknown as TransactionRunner,
-    { sendGoogleLinked: vi.fn(), sendGoogleClaimed: vi.fn() } as unknown as AuthMailer,
+    mailer as unknown as AuthMailer,
     new BackgroundTasks(),
-    { record: vi.fn() } as unknown as AuthEvents,
+    events as unknown as AuthEvents,
     config,
   );
   const complete = (query: Record<string, string> = {}, returnTo = '/admin') => {
@@ -84,7 +86,7 @@ function setup(options: Options = {}) {
       previousToken: 'previous-token',
     });
   };
-  return { service, complete, google, users, accounts, sessions };
+  return { service, complete, google, users, accounts, sessions, mailer, events };
 }
 
 describe('GoogleLoginService', () => {
@@ -150,10 +152,19 @@ describe('GoogleLoginService', () => {
     ['the hosted domain of the address', 'user@example.com', 'example.com'],
     ['the hosted domain in another case', 'user@example.com', 'EXAMPLE.Com'],
   ])('links a verified account for %s', async (_name, email, hostedDomain) => {
-    const { complete, accounts } = setup({ identity: { ...identity, email, hostedDomain }, existing: verified });
+    const { complete, accounts, mailer, events } = setup({
+      identity: { ...identity, email, hostedDomain },
+      existing: verified,
+    });
 
     await expect(complete()).resolves.toMatchObject({ sessionToken: 'session-token' });
     expect(accounts.create).toHaveBeenCalledOnce();
+    expect(mailer.sendGoogleLinked).toHaveBeenCalledExactlyOnceWith(email.toLowerCase());
+    expect(mailer.sendGoogleClaimed).not.toHaveBeenCalled();
+    expect(events.record.mock.calls).toEqual([
+      ['google_linked', 'user-1'],
+      ['login_succeeded', 'user-1'],
+    ]);
   });
 
   it.each([
@@ -182,11 +193,34 @@ describe('GoogleLoginService', () => {
   });
 
   it('links and takes over an unverified account whatever the domain', async () => {
-    const { complete, accounts, users } = setup({ existing: { emailVerifiedAt: null } });
+    const { complete, accounts, users, mailer, events } = setup({ existing: { emailVerifiedAt: null } });
 
     await expect(complete()).resolves.toMatchObject({ sessionToken: 'session-token' });
     expect(users.setPasswordHash).toHaveBeenCalledWith('user-1', null, expect.anything());
     expect(accounts.create).toHaveBeenCalledOnce();
+    expect(mailer.sendGoogleClaimed).toHaveBeenCalledExactlyOnceWith('user@example.com');
+    expect(mailer.sendGoogleLinked).not.toHaveBeenCalled();
+    expect(events.record).toHaveBeenCalledWith('google_claimed', 'user-1');
+  });
+
+  it('signs in although the notice of the link fails at once', async () => {
+    const { complete, mailer } = setup({ existing: { emailVerifiedAt: null } });
+    mailer.sendGoogleClaimed.mockImplementation(() => {
+      throw new Error('broken template');
+    });
+
+    await expect(complete()).resolves.toMatchObject({ sessionToken: 'session-token' });
+  });
+
+  it.each([
+    ['a new account', {}],
+    ['an account already linked', { linked: { userId: 'user-1' } }],
+  ])('sends no notice for %s', async (_name, options) => {
+    const { complete, mailer } = setup(options);
+
+    await expect(complete()).resolves.toMatchObject({ sessionToken: 'session-token' });
+    expect(mailer.sendGoogleLinked).not.toHaveBeenCalled();
+    expect(mailer.sendGoogleClaimed).not.toHaveBeenCalled();
   });
 
   it('turns a failure of Google into google_failed and logs no detail', async () => {

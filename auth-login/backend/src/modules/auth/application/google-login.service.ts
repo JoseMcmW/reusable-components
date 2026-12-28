@@ -192,9 +192,10 @@ export class GoogleLoginService {
   /** There is a new way into the account: its owner is told by email. */
   private reportLink(userId: string, { email, claimed }: NonNullable<SignIn['linked']>): void {
     this.events.record(claimed ? 'google_claimed' : 'google_linked', userId);
-    this.background.run('google linked notice', () =>
-      claimed ? this.mailer.sendGoogleClaimed(email) : this.mailer.sendGoogleLinked(email),
-    );
+    this.background.run('google linked notice', async () => {
+      if (claimed) await this.mailer.sendGoogleClaimed(email);
+      else await this.mailer.sendGoogleLinked(email);
+    });
   }
 
   /**
