@@ -3,10 +3,9 @@ import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockUser } from '@/mocks/handlers';
 import { renderApp } from '@/test/render-app';
-import { expectToast } from '@/test/toast';
+import { expectToast, shownToast } from '@/test/toast';
 import { api, recordRequests, server } from '@/test/server';
 import { paths } from '@/app/routes';
-import { getToast } from '@/shared/lib/toast';
 import { texts } from '@/shared/content/texts';
 import { findAdmin, findHome, findSignedInAs } from '@/test/pages';
 
@@ -131,7 +130,7 @@ describe('LoginPage', () => {
     // That toast belongs to the attempt: trying again takes it away
     server.use(http.post('*/api/auth/login', () => delay('infinite')));
     await user.click(screen.getByRole('button', { name: texts.login.submit }));
-    await waitFor(() => expect(getToast()).toBeNull());
+    await waitFor(() => expect(shownToast()).toBeUndefined());
   });
 
   it('drops the waiting toast also when the browser stops the next attempt', async () => {
@@ -151,7 +150,7 @@ describe('LoginPage', () => {
     await user.clear(password());
     await user.click(screen.getByRole('button', { name: texts.login.submit }));
 
-    await waitFor(() => expect(getToast()).toBeNull());
+    await waitFor(() => expect(shownToast()).toBeUndefined());
     expect(password()).toHaveAccessibleDescription(texts.validation.passwordRequired);
   });
 
@@ -165,7 +164,7 @@ describe('LoginPage', () => {
       await user.clear(password());
       await user.click(screen.getByRole('button', { name: texts.login.submit }));
 
-      await waitFor(() => expect(getToast()).toBeNull());
+      await waitFor(() => expect(shownToast()).toBeUndefined());
     },
   );
 

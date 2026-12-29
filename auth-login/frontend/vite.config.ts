@@ -19,6 +19,27 @@ const content = (): Plugin => ({
   },
 });
 
+/**
+ * Sonner adds its stylesheet with a <style> at runtime, which the CSP of server.mjs blocks: the build takes that call
+ * out, and index.css imports the same sheet as a file. It stops the build if Sonner no longer does it that way.
+ */
+const noInjectedStyles = (): Plugin => {
+  let removed = false;
+  return {
+    name: 'sonner-no-injected-styles',
+    apply: 'build',
+    transform(code, id) {
+      if (!id.endsWith('/sonner/dist/index.mjs')) return;
+      const stripped = code.replace(/^__insertCSS\(.*$/m, '');
+      removed = stripped !== code;
+      return { code: stripped, map: null };
+    },
+    buildEnd(error) {
+      if (!error && !removed) this.error('Sonner no longer injects its styles as expected: check it against the CSP');
+    },
+  };
+};
+
 export default defineConfig(({ mode }) => {
   // The single .env of the component lives in the workspace root (auth-login/)
   const env = loadEnv(mode, fileURLToPath(new URL('..', import.meta.url)), '');
@@ -26,7 +47,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     // "mock" mode (npm run dev:mock) answers /api in the browser, without a backend
-    plugins: [content(), react(), tailwindcss(), ...(mode === 'mock' ? [msw()] : [])],
+    plugins: [content(), noInjectedStyles(), react(), tailwindcss(), ...(mode === 'mock' ? [msw()] : [])],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },

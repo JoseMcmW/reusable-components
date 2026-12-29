@@ -281,14 +281,15 @@ El envío se hace después de responder, en una cola en memoria, sin reintentos:
 
 | Qué | Dónde |
 |---|---|
-| Nombre, título, lema y logo (la imagen) | `frontend/src/shared/content/brand.ts` (la imagen va en `frontend/public/`; sin ella se dibuja una marca con el color principal) |
+| Nombre, título, lema y logo | `frontend/src/shared/content/brand.ts` (la imagen va en `frontend/public/`; sin ella se dibuja una marca con el color principal) |
 | Textos de la interfaz, tono e idioma | `frontend/src/shared/content/texts.ts` |
 | Textos de los correos | `backend/src/modules/mail/templates/texts.ts` (el diseño, en `auth-emails.ts`) |
 | Color de la marca, colores de ambos temas, radios, tipografía y punto de quiebre | tokens en `frontend/src/index.css` (`--primary` es el color de la marca) |
 | Tiempos y curva de las animaciones | `--ease-enter`, `--dur-enter`, `--dur-theme`, `--stagger`, `--press-scale` y `--press-dur` en `frontend/src/index.css` |
 | Aspecto de botones, campos, avisos y tarjeta | clases `ui-*` en `frontend/src/index.css` |
 | Composición de las pantallas de acceso | `frontend/src/app/layouts/PublicLayout.tsx`, `BrandPanel.tsx` y `Motif.tsx` (los anillos del fondo) |
-| Dónde se desplaza la página y dónde va el aviso de error | `frontend/src/app/layouts/AppShell.tsx`: la página se desplaza en `#app-scroll`, no en la ventana (tenelo en cuenta si usás `window.scrollTo` o `<ScrollRestoration>`) |
+| Aviso de error general (Sonner): posición y comportamiento | `frontend/src/shared/ui/toaster.tsx`; su aspecto, las reglas `.ui-toaster` de `frontend/src/index.css` |
+| Imagen del panel lateral de las pantallas de acceso | `panelImage` en `frontend/src/shared/content/brand.ts` (ver [Imagen del panel](#imagen-del-panel)) |
 | Páginas con sesión, incluida la de inicio | `frontend/src/app/private-pages.tsx` |
 | Ruta del inicio | `paths.home` en `frontend/src/app/routes.ts`; si no es `/`, `/` redirige ahí |
 | Cierre de sesión | `<LogoutButton />` de `@/features/auth`, en el lugar que quieras |
@@ -300,6 +301,10 @@ El envío se hace después de responder, en una cola en memoria, sin reintentos:
 | Roles | `contract/src/`, `backend/prisma/schema.prisma` (con migración) y `RequireRole` |
 
 Si cambiás las rutas `/verify-email` o `/reset-password`, cambialas también en `backend/src/modules/mail/application/auth-mailer.ts`.
+
+### Imagen del panel
+
+El panel izquierdo de las pantallas de acceso admite una imagen propia, aparte del logo: poné el archivo en `frontend/public/` y su ruta en `panelImage` de `brand.ts` (por ejemplo `'/panel.svg'`). Va debajo del lema, con su proporción, sin pasar el ancho de la columna ni el 40 % del alto de la pantalla. Es decorativa: los lectores de pantalla no la leen, así que no pongas en ella información que haga falta. Por debajo de 47,5rem de ancho el panel no se muestra, y la imagen tampoco. Si es un SVG, dale `width` y `height`. Vacío, las pantallas quedan sin imagen.
 
 ### Tema
 
@@ -563,7 +568,7 @@ docker build -f frontend/Dockerfile --target prod --build-context workspace=. -t
   docker run --rm --env-file prod.env -e ADMIN_EMAIL=admin@tu-dominio.com -e ADMIN_PASSWORD=<contraseña> auth-api npm run seed:admin
   ```
 - **Web**: la imagen sirve solo los archivos estáticos en el puerto 8080 (con fallback de SPA). `/api` responde 404 ahí: el proxy o el hosting que va delante tiene que enviar `/api` a la API bajo el mismo dominio.
-- **Cabeceras de seguridad**: la imagen web envía las de abajo. `Content-Security-Policy` impide cargar código de otros sitios y mostrar el login dentro de otra página: si tu app usa analítica, imágenes o fuentes externas, agregá sus orígenes en `frontend/server.mjs` y en su prueba. `Permissions-Policy` bloquea cámara, micrófono y ubicación: sacá de ahí lo que tu app use. `Strict-Transport-Security` hace que el navegador recuerde por un año que ese dominio va siempre por HTTPS. Si servís los archivos con otro hosting, configurá ahí las mismas:
+- **Cabeceras de seguridad**: la imagen web envía las de abajo. `Content-Security-Policy` impide cargar código de otros sitios y mostrar el login dentro de otra página: si tu app usa analítica, imágenes o fuentes externas, agregá sus orígenes en `frontend/server.mjs` y en su prueba. `Permissions-Policy` bloquea cámara, micrófono y ubicación: sacá de ahí lo que tu app use. `Strict-Transport-Security` hace que el navegador recuerde por un año que ese dominio va siempre por HTTPS. Los estilos de Sonner (el aviso de error) van en la hoja de la app: el build quita el `<style>` que la librería inyecta al ejecutarse (`frontend/vite.config.ts`), así que la política no necesita `'unsafe-inline'`. Si servís los archivos con otro hosting, configurá ahí las mismas:
   ```text
   Content-Security-Policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Permissions-Policy: camera=(), geolocation=(), microphone=()

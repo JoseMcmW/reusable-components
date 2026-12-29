@@ -15,6 +15,7 @@ export function BrandPanel() {
         {accent && <span className="text-primary"> {accent}</span>}
       </p>
       <p className="max-w-[36ch] leading-relaxed wrap-anywhere text-muted-foreground">{brand.tagline}</p>
+      {brand.panelImage && <img src={brand.panelImage} alt="" className="h-auto max-h-[40dvh] w-auto max-w-full justify-self-start object-contain" />}
     </aside>
   );
 }

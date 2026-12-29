@@ -9,6 +9,8 @@ export const texts = {
     loading: 'Cargando…',
     retry: 'Reintentar',
     closeNotice: 'Cerrar aviso',
+    /** Name of the region where general errors appear, for screen readers. */
+    notices: 'Avisos',
     sending: 'Enviando…',
   },
   theme: {

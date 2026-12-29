@@ -11,7 +11,6 @@ import {
   register,
   scroller,
   scrollToEnd,
-  scrollToStart,
   scrollTop,
   settled,
   submitLogin,
@@ -228,8 +227,17 @@ test('a general error fits a small screen with large text', async ({ page }) => 
   await page.goto(paths.login);
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   await submitLogin(page, newEmail('large'), 'wrong-password-000');
-  await expect(button(page, texts.common.closeNotice)).toBeInViewport();
-  expect((await page.getByTestId('toast').boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  const toast = page.getByTestId('toast');
+  await expect(toast).toContainText(texts.errors.INTERNAL_ERROR);
+  await expect(button(page, texts.common.closeNotice)).toBeInViewport({ ratio: 1 });
+  const box = (await toast.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  // Whatever does not fit is reached by scrolling the toast, not cut
+  expect(await toast.evaluate((element) => getComputedStyle(element).overflowY)).toBe('auto');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await button(page, texts.common.closeNotice).click();
+  await expect(toast).toHaveCount(0);
 });
 
 test('the arrow and page keys scroll from the start, before any click', async ({ page }) => {
@@ -240,14 +248,14 @@ test('the arrow and page keys scroll from the start, before any click', async ({
   await expect.poll(() => scrollTop(page)).toBeGreaterThan(0);
 });
 
-test('after closing the toast with a click the keys keep scrolling the page', async ({ page }) => {
+test('after closing the toast with the mouse the keys keep scrolling the page', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 450 });
   await page.route('**/api/auth/login', (route) => route.fulfill({ status: 500, json: {} }));
   await page.goto(paths.login);
   await submitLogin(page, newEmail('click'), 'wrong-password-000');
-  await page.getByTestId('toast').click({ position: { x: 60, y: 20 } });
+  await button(page, texts.common.closeNotice).click();
   await expect(page.getByTestId('toast')).toBeHidden();
-  await scrollToStart(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.keyboard.press('PageDown');
   await expect.poll(() => scrollTop(page)).toBeGreaterThan(0);
 });

@@ -4,10 +4,9 @@ import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { apiError } from '@/mocks/handlers';
 import { renderApp } from '@/test/render-app';
-import { expectToast } from '@/test/toast';
+import { expectToast, shownToast } from '@/test/toast';
 import { recordRequests, server } from '@/test/server';
 import { texts } from '@/shared/content/texts';
-import { getToast } from '@/shared/lib/toast';
 
 async function submit(user: UserEvent, password: string) {
   await user.type(await screen.findByLabelText(texts.fields.password), password);
@@ -88,7 +87,7 @@ describe('VerifyEmailPage', () => {
 
     server.use(http.post('*/api/auth/email/verify', () => delay('infinite')));
     await user.click(screen.getByRole('button', { name: texts.verification.submit }));
-    await waitFor(() => expect(getToast()).toBeNull());
+    await waitFor(() => expect(shownToast()).toBeUndefined());
   });
 
   it('links to password recovery after a wrong password', async () => {

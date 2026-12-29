@@ -1,44 +1,22 @@
-/** Message shown under the page. One at a time: a new one replaces the previous. */
-export interface Toast {
-  id: number;
-  message: string;
-}
+import { toast } from 'sonner';
 
 export const TOAST_DURATION_MS = 8000;
 
-let current: Toast | null = null;
-let timer: ReturnType<typeof setTimeout> | undefined;
-let nextId = 0;
-const listeners = new Set<() => void>();
-
-function set(toast: Toast | null) {
-  current = toast;
-  listeners.forEach((listener) => listener());
-}
+/** One at a time: a new one replaces the previous. */
+let current: string | number | undefined;
 
 /**
  * With `persist` it stays until closed: for a message that is nowhere else, so nobody loses it for reading slowly
  * (WCAG 2.2.1). Returns the id to dismiss that toast and no later one.
  */
 export function showErrorToast(message: string, { persist = false } = {}) {
-  clearTimeout(timer);
-  const id = ++nextId;
-  set({ id, message });
-  if (!persist) timer = setTimeout(() => dismissToast(), TOAST_DURATION_MS);
-  return id;
+  dismissToast();
+  current = toast.error(message, { duration: persist ? Infinity : TOAST_DURATION_MS, testId: 'toast' });
+  return current;
 }
 
-export function dismissToast(id?: number) {
-  if (id !== undefined && id !== current?.id) return;
-  clearTimeout(timer);
-  if (current) set(null);
-}
-
-export const getToast = () => current;
-
-export function subscribeToToast(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+export function dismissToast(id?: string | number) {
+  if (current === undefined || (id !== undefined && id !== current)) return;
+  toast.dismiss(current);
+  current = undefined;
 }
