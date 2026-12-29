@@ -3,6 +3,12 @@
  * The E2E suite reads the subjects from here, so keep it free of imports.
  */
 export const mailTexts = {
+  /** Around the content of every message. */
+  common: {
+    /** Name of the application. rename.mjs sets it, like the `title` of the brand of the frontend. */
+    brand: 'Acceso',
+    fallback: 'Si el botón no funciona, copiá y pegá este enlace en tu navegador:',
+  },
   verification: {
     subject: 'Verificá tu email',
     intro: 'Para activar tu cuenta, confirmá tu dirección de email.',
@@ -17,9 +23,9 @@ export const mailTexts = {
   },
   alreadyRegistered: {
     subject: 'Ya tenés una cuenta',
-    intro: (recoveryUrl: string) =>
-      `Alguien intentó registrarse con tu email, pero ya tenés una cuenta. Si olvidaste la contraseña, recuperala en ${recoveryUrl}`,
+    intro: 'Alguien intentó registrarse con tu email, pero ya tenés una cuenta.',
     action: 'Iniciar sesión',
+    recovery: 'Olvidé mi contraseña',
     outro: 'Tu cuenta no cambió. Si no fuiste vos, ignorá este mensaje.',
   },
   passwordChanged: {

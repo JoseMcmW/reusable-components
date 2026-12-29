@@ -4,6 +4,25 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.10.0 (2026-12-29)
+
+Sin cambios en el contrato HTTP, la base de datos, las rutas ni las dependencias.
+
+### Cambiado
+
+- Todos los correos usan una plantilla HTML común (`backend/src/modules/mail/templates/layout.ts`): nombre de marca, título, botón y el enlace para copiar, con tema claro y oscuro, sin imágenes ni recursos remotos. El texto plano suma el nombre y el título.
+- El correo "Ya tenés una cuenta" ofrece "Olvidé mi contraseña" como enlace aparte, en lugar de la dirección dentro del párrafo.
+- `scripts/rename.mjs` pone también el nombre de la app en los correos.
+
+### Corregido
+
+- La prueba del modo producción de la API usa su propio `COOKIE_SECRET`: fallaba con el de `.env.example` en el entorno.
+
+### Al actualizar
+
+- Poné el nombre de tu app en `mailTexts.common.brand` (`backend/src/modules/mail/templates/texts.ts`) y, si cambiaste los colores, también en `layout.ts`.
+- Si mantenés tus propios textos de correo, sumá `common` y `alreadyRegistered.recovery`, y sacá la dirección del `intro` de ese correo (ahora es un texto fijo).
+
 ## 0.9.0 (2026-12-29)
 
 Sin cambios en el contrato HTTP ni en las rutas. **Hay una migración nueva** y cambian las cabeceras de la API y de la web: leé «Al actualizar».
