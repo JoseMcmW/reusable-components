@@ -140,7 +140,7 @@ export const texts = {
     // Generic on purpose: it cannot tell whether the address has an account, and the lifetime is configured in the server
     sent: 'Si el email se puede usar y no es el actual, te enviamos un enlace. El cambio vale cuando lo confirmes.',
     wrongPassword: 'La contraseña no es correcta.',
-    noPassword: 'Tu cuenta no tiene contraseña (entrás con Google). Para cambiar el email, primero creá una.',
+    noPassword: 'Tu cuenta no tiene contraseña (entrás con Google). Para cambiar el email, primero creá una. Al crearla se cierra la sesión: volvé a entrar y abrí esta pantalla de nuevo.',
     createPassword: 'Crear una contraseña',
   },
   confirmEmailChange: {
