@@ -22,6 +22,8 @@ test('the example home and admin pages work with the keyboard', async ({ page })
   await expectSignedInAs(page, first.email);
   await adminLink(page).focus();
   await page.keyboard.press('Tab');
+  await expect(link(page, texts.changeEmail.title)).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(button(page, texts.session.logout)).toBeFocused();
   await page.keyboard.press('Space');
   await expect(page).toHaveURL((url) => url.pathname === paths.login);
