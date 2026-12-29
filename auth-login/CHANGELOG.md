@@ -4,6 +4,18 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.11.1 (2026-12-29)
+
+Sin cambios en el contrato HTTP, la base de datos ni las dependencias.
+
+### Cambiado
+
+- La pantalla «Cambiar email» de una cuenta sin contraseña avisa que crearla cierra la sesión y que hay que volver a abrirla.
+
+### Al actualizar
+
+- Si mantenés tus propios textos, actualizá `texts.changeEmail.noPassword`.
+
 ## 0.11.0 (2026-12-29)
 
 Cambia el contrato HTTP (solo se suma). **Hay una migración nueva** y cambia el orden de los guards: leé «Al actualizar».
