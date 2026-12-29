@@ -4,6 +4,7 @@ import {
   button,
   emailField,
   googleButton,
+  heading,
   link,
   login,
   newEmail,
@@ -326,3 +327,42 @@ for (const [width, height] of viewports) {
     await expectNoHorizontalScroll(page, 'admin');
   });
 }
+
+test('going back in the history also starts the screen at its top', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.goto(paths.login);
+  await expect(emailField(page)).toBeVisible();
+  await scrollToEnd(page);
+  expect(await scrollTop(page)).toBeGreaterThan(0);
+  await link(page, texts.login.createAccount).click();
+  await expect(heading(page, texts.register.title)).toBeFocused();
+
+  await page.goBack();
+  await expect(heading(page, texts.login.title)).toBeFocused();
+  expect(await scrollTop(page)).toBe(0);
+});
+
+test('a short finger drag on the toast does not leave it out of place', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.route('**/api/auth/login', (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(paths.login);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await submitLogin(page, newEmail('drag'), 'wrong-password-000');
+  await expect(toast(page)).toBeVisible();
+  await settled(page);
+  const start = (await toast(page).boundingBox())!;
+
+  const x = start.x + start.width / 2;
+  let y = start.y + start.height / 2;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let step = 0; step < 8; step++) {
+    y -= 4;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+  // Swiped away, or back where it was: never stuck half way with the close button cut off
+  await expect.poll(async () => ((await toast(page).count()) ? (await toast(page).boundingBox())?.y : start.y)).toBeCloseTo(start.y, 0);
+  if (await toast(page).count()) await expect(closeToast(page)).toBeInViewport({ ratio: 1 });
+});
