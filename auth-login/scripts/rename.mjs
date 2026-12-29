@@ -95,9 +95,11 @@ const replacements = {
   [COMPONENT.replaceAll('-', '_')]: name.replaceAll('-', '_'),
   [COMPONENT]: name,
   'App <no-reply@example.com>': mailFrom,
+  // Inside single quotes (the settings of the tests) an apostrophe would end the string
+  "'App <no-reply@example.com>'": `'${mailFrom.replaceAll("'", "\\'")}'`,
 };
 // A single pass, so that a new name containing the old one is not replaced twice
-const pattern = new RegExp(`@${COMPONENT}/|${COMPONENT.replaceAll('-', '_')}|${COMPONENT}|\\bApp <no-reply@example\\.com>`, 'g');
+const pattern = new RegExp(`'App <no-reply@example\\.com>'|@${COMPONENT}/|${COMPONENT.replaceAll('-', '_')}|${COMPONENT}|\\bApp <no-reply@example\\.com>`, 'g');
 const rename = (text) => text.replace(pattern, (match) => replacements[match]);
 
 function setBrand(file, keys, text, missing = fail) {
