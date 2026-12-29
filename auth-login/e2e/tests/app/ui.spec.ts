@@ -375,7 +375,8 @@ test('a short finger drag on the toast does not leave it out of place', async ({
 
   await dragUp(cdp, start.x + start.width / 2, start.y + start.height / 2, 32);
 
-  // Swiped away, or back where it was: never stuck half way with the close button cut off
-  await expect.poll(async () => ((await toast(page).count()) ? (await toast(page).boundingBox())?.y : start.y)).toBeCloseTo(start.y, 0);
-  if (await toast(page).count()) await expect(closeToast(page)).toBeInViewport({ ratio: 1 });
+  // The swipe does not dismiss it: it stays where it was, with its close button in view
+  await expect(toast(page)).toBeVisible();
+  await expect.poll(async () => (await toast(page).boundingBox())?.y).toBeCloseTo(start.y, 0);
+  await expect(closeToast(page)).toBeInViewport({ ratio: 1 });
 });
