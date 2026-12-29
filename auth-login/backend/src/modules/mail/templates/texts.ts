@@ -22,4 +22,23 @@ export const mailTexts = {
     action: 'Iniciar sesión',
     outro: 'Tu cuenta no cambió. Si no fuiste vos, ignorá este mensaje.',
   },
+  passwordChanged: {
+    subject: 'Cambió la contraseña de tu cuenta',
+    intro: 'La contraseña de tu cuenta cambió y se cerraron todas las sesiones abiertas.',
+    action: 'Elegir otra contraseña',
+    outro: 'Si fuiste vos, no hace falta que hagas nada. Si no, elegí otra contraseña y revisá quién puede entrar a tu correo.',
+  },
+  googleLinked: {
+    subject: 'Ya podés entrar con Google',
+    intro: 'Vinculamos tu cuenta de Google. Tu contraseña, si tenés una, sigue funcionando.',
+    action: 'Iniciar sesión',
+    outro: 'Si no fuiste vos, alguien puede tener acceso a tu cuenta de Google: revisala cuanto antes.',
+  },
+  googleClaimed: {
+    subject: 'Ya podés entrar con Google',
+    intro:
+      'Vinculamos tu cuenta de Google. Nadie había verificado este email, así que anulamos la contraseña anterior y cerramos las sesiones abiertas.',
+    action: 'Elegir una contraseña',
+    outro: 'Podés seguir entrando solo con Google. Si no fuiste vos, revisá tu cuenta de Google cuanto antes.',
+  },
 } as const;

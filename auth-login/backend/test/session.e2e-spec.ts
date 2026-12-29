@@ -1,5 +1,6 @@
 import { errorResponseSchema, publicUserSchema } from '@auth-login/contract';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type AuthApp, createAuthApp, PASSWORD, sha256 } from './support/auth-app.js';
 import { setCookies } from './support/client.js';
 
@@ -109,6 +110,48 @@ describe('login, session and logout (H3)', () => {
 
     expect(await sessionsOf(before.id)).toEqual([]);
     expect(await sessionsOf(after.id)).toHaveLength(1);
+  });
+
+  it('logs who signs in and who fails to, only with the id of the account', async () => {
+    const user = await ctx.createUser();
+    const log = vi.spyOn(Logger.prototype, 'log');
+
+    try {
+      await login(user.email);
+      await login(user.email, 'a wrong password');
+      await login(ctx.newEmail());
+      expect(log.mock.calls).toEqual([
+        [`login_succeeded user=${user.id}`],
+        [`login_failed user=${user.id}`],
+        ['login_failed'],
+      ]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('deletes the expired sessions of the user on the next login, and only those', async () => {
+    const user = await ctx.createUser();
+    const bystander = await ctx.createUser();
+    await ctx.signedIn(user.email);
+    await ctx.signedIn(bystander.email);
+    const [active] = await sessionsOf(user.id);
+    const expired = { expiresAt: new Date(Date.now() - 1) };
+    const idle = { expiresAt: new Date(Date.now() + 60_000), lastSeenAt: new Date(Date.now() - 7 * DAY) };
+    await ctx.prisma.session.createMany({
+      data: [
+        { userId: user.id, tokenHash: `expired-${user.id}`, ...expired },
+        { userId: user.id, tokenHash: `idle-${user.id}`, ...idle },
+        { userId: bystander.id, tokenHash: `expired-${bystander.id}`, ...expired },
+      ],
+    });
+
+    await ctx.signedIn(user.email);
+
+    const left = await sessionsOf(user.id);
+    expect(left).toHaveLength(2);
+    expect(left.map(({ tokenHash }) => tokenHash)).toContain(active!.tokenHash);
+    expect(await sessionsOf(bystander.id)).toHaveLength(2);
   });
 
   it('GET /auth/me returns the user of the cookie', async () => {

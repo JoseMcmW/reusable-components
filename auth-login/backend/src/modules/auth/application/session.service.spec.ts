@@ -24,6 +24,7 @@ const session = (overrides: Partial<SessionRecord> = {}): SessionRecord => ({
 function setup(found: SessionRecord | null = session()) {
   const sessions = {
     create: vi.fn(),
+    deleteExpired: vi.fn(),
     findByTokenHash: vi.fn().mockResolvedValue(found),
     touch: vi.fn(),
     deleteByTokenHash: vi.fn(),

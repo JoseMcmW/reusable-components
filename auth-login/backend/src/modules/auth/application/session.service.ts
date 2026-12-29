@@ -44,10 +44,14 @@ export class SessionService extends SessionAuthenticator {
     });
   }
 
-  /** A new session, in a transaction that created the user or holds its lock. Returns its token. */
+  /**
+   * A new session, in a transaction that created the user or holds its lock. Returns its token. The
+   * expired ones of the user go away here: most are never read again.
+   */
   async open(userId: string, tx: Transaction): Promise<string> {
     const token = randomToken();
     const now = new Date();
+    await this.sessions.deleteExpired(userId, now, new Date(now.getTime() - this.idleMs), tx);
     await this.sessions.create(
       {
         userId,
@@ -69,6 +73,7 @@ export class SessionService extends SessionAuthenticator {
 
     const now = Date.now();
     const idleFor = now - session.lastSeenAt.getTime();
+    // The same rule as `SessionRepository.deleteExpired`: change both
     if (session.expiresAt.getTime() <= now || idleFor >= this.idleMs) {
       await this.sessions.deleteByTokenHash(tokenHash);
       return null;

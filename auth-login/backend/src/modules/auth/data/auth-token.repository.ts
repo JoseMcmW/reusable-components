@@ -34,9 +34,14 @@ export class AuthTokenRepository {
     return count === 1;
   }
 
-  /** Marks the pending tokens of the user as used; without `type`, all of them. */
-  async invalidatePending(userId: string, type: TokenType | undefined, now: Date, tx: Transaction): Promise<void> {
-    await tx.authToken.updateMany({ where: { userId, type, usedAt: null }, data: { usedAt: now } });
+  /** Marks every pending token of the user as used. */
+  async invalidatePending(userId: string, now: Date, tx: Transaction): Promise<void> {
+    await tx.authToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: now } });
+  }
+
+  /** Pending, used and expired ones. */
+  async deleteAll(userId: string, type: TokenType, tx: Transaction): Promise<void> {
+    await tx.authToken.deleteMany({ where: { userId, type } });
   }
 
   async delete(id: string): Promise<void> {

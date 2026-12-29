@@ -1,11 +1,14 @@
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BackgroundTasks } from '../../../common/background/background-tasks.js';
 import type { Env } from '../../../config/env.schema.js';
+import type { AuthMailer } from '../../mail/application/auth-mailer.js';
 import type { OAuthAccountRepository } from '../data/oauth-account.repository.js';
 import type { SessionRepository } from '../data/session.repository.js';
 import type { TransactionRunner } from '../data/transaction.js';
 import type { UserRepository } from '../data/user.repository.js';
+import type { AuthEvents } from './auth-events.js';
 import { GoogleLoginService } from './google-login.service.js';
 import type { GoogleIdentity, GoogleOidcPort } from './google-oidc.port.js';
 import type { OneTimeTokenService } from './one-time-token.service.js';
@@ -14,7 +17,7 @@ import type { SessionService } from './session.service.js';
 
 const APP = 'http://app.test';
 const env: Record<string, string> = {
-  APP_URL: `${APP}/`,
+  APP_URL: APP,
   COOKIE_SECRET: 'x'.repeat(32),
   GOOGLE_CLIENT_ID: 'id',
   GOOGLE_CLIENT_SECRET: 'secret',
@@ -58,6 +61,8 @@ function setup(options: Options = {}) {
   const sessionRepository = { deleteAllForUser: vi.fn() };
   const tokens = { invalidateAll: vi.fn() };
   const sessions = { open: vi.fn().mockResolvedValue('session-token'), revoke: vi.fn() };
+  const mailer = { sendGoogleLinked: vi.fn(), sendGoogleClaimed: vi.fn() };
+  const events = { record: vi.fn() };
   const pending = new PendingAuthorizations(config);
   const service = new GoogleLoginService(
     google as unknown as GoogleOidcPort,
@@ -68,6 +73,9 @@ function setup(options: Options = {}) {
     sessions as unknown as SessionService,
     tokens as unknown as OneTimeTokenService,
     { run: (work: (tx: object) => unknown) => work({}) } as unknown as TransactionRunner,
+    mailer as unknown as AuthMailer,
+    new BackgroundTasks(),
+    events as unknown as AuthEvents,
     config,
   );
   const complete = (query: Record<string, string> = {}, returnTo = '/admin') => {
@@ -78,7 +86,7 @@ function setup(options: Options = {}) {
       previousToken: 'previous-token',
     });
   };
-  return { service, complete, google, users, accounts, sessions };
+  return { service, complete, google, users, accounts, sessions, mailer, events };
 }
 
 describe('GoogleLoginService', () => {
@@ -115,11 +123,12 @@ describe('GoogleLoginService', () => {
     ['an error from Google', { error: 'access_denied' }],
     ['an empty code', { code: '' }],
   ])('does not redeem a callback with %s', async (_name, query) => {
-    const { complete, google, sessions } = setup();
+    const { complete, google, sessions, events } = setup();
 
     await expect(complete(query)).resolves.toEqual({ redirectUrl: `${APP}/login?error=google_failed` });
     expect(google.exchangeCode).not.toHaveBeenCalled();
     expect(sessions.revoke).not.toHaveBeenCalled();
+    expect(events.record.mock.calls).toEqual([['login_failed', undefined]]);
   });
 
   it('keeps the previous session when the sign-in is rejected', async () => {
@@ -144,10 +153,19 @@ describe('GoogleLoginService', () => {
     ['the hosted domain of the address', 'user@example.com', 'example.com'],
     ['the hosted domain in another case', 'user@example.com', 'EXAMPLE.Com'],
   ])('links a verified account for %s', async (_name, email, hostedDomain) => {
-    const { complete, accounts } = setup({ identity: { ...identity, email, hostedDomain }, existing: verified });
+    const { complete, accounts, mailer, events } = setup({
+      identity: { ...identity, email, hostedDomain },
+      existing: verified,
+    });
 
     await expect(complete()).resolves.toMatchObject({ sessionToken: 'session-token' });
     expect(accounts.create).toHaveBeenCalledOnce();
+    expect(mailer.sendGoogleLinked).toHaveBeenCalledExactlyOnceWith(email.toLowerCase());
+    expect(mailer.sendGoogleClaimed).not.toHaveBeenCalled();
+    expect(events.record.mock.calls).toEqual([
+      ['google_linked', 'user-1'],
+      ['login_succeeded', 'user-1'],
+    ]);
   });
 
   it.each([
@@ -158,7 +176,7 @@ describe('GoogleLoginService', () => {
     ['a domain that only ends like Gmail', 'user@notgmail.com', undefined],
     ['a domain that only starts like Gmail', 'user@gmail.com.example.com', undefined],
   ])('requires the password to link a verified account with %s', async (_name, email, hostedDomain) => {
-    const { complete, accounts, sessions } = setup({
+    const { complete, accounts, sessions, events } = setup({
       identity: { ...identity, email, hostedDomain },
       existing: verified,
     });
@@ -167,24 +185,57 @@ describe('GoogleLoginService', () => {
     expect(accounts.create).not.toHaveBeenCalled();
     expect(sessions.open).not.toHaveBeenCalled();
     expect(sessions.revoke).not.toHaveBeenCalled();
+    expect(events.record.mock.calls).toEqual([['login_failed', 'user-1']]);
   });
 
   it('reports the conflict with another Google account before asking for the password', async () => {
-    const { complete } = setup({ existing: { ...verified, googleSubject: 'sub-2' } });
+    const { complete, events } = setup({ existing: { ...verified, googleSubject: 'sub-2' } });
 
     await expect(complete()).resolves.toEqual({ redirectUrl: `${APP}/login?error=google_account_conflict` });
+    expect(events.record.mock.calls).toEqual([['login_failed', 'user-1']]);
   });
 
   it('links and takes over an unverified account whatever the domain', async () => {
-    const { complete, accounts, users } = setup({ existing: { emailVerifiedAt: null } });
+    const { complete, accounts, users, mailer, events } = setup({ existing: { emailVerifiedAt: null } });
 
     await expect(complete()).resolves.toMatchObject({ sessionToken: 'session-token' });
     expect(users.setPasswordHash).toHaveBeenCalledWith('user-1', null, expect.anything());
     expect(accounts.create).toHaveBeenCalledOnce();
+    expect(mailer.sendGoogleClaimed).toHaveBeenCalledExactlyOnceWith('user@example.com');
+    expect(mailer.sendGoogleLinked).not.toHaveBeenCalled();
+    expect(events.record).toHaveBeenCalledWith('google_claimed', 'user-1');
+  });
+
+  it.each([
+    [
+      'fails at once',
+      () => {
+        throw new Error('broken template');
+      },
+    ],
+    ['never ends', () => new Promise(() => undefined)],
+  ])('signs in although the notice of the link %s', async (_name, send) => {
+    const { complete, mailer } = setup({ existing: { emailVerifiedAt: null } });
+    mailer.sendGoogleClaimed.mockImplementation(send);
+
+    await expect(complete()).resolves.toMatchObject({ sessionToken: 'session-token' });
+  });
+
+  it.each([
+    ['a new account', {}],
+    ['an account already linked', { linked: { userId: 'user-1' } }],
+    ['an account that another request has just linked', { existing: { ...verified, googleSubject: 'sub-1' } }],
+  ])('sends no notice for %s', async (_name, options) => {
+    const { complete, mailer, events } = setup(options);
+
+    await expect(complete()).resolves.toMatchObject({ sessionToken: 'session-token' });
+    expect(mailer.sendGoogleLinked).not.toHaveBeenCalled();
+    expect(mailer.sendGoogleClaimed).not.toHaveBeenCalled();
+    expect(events.record.mock.calls).toEqual([['login_succeeded', 'user-1']]);
   });
 
   it('turns a failure of Google into google_failed and logs no detail', async () => {
-    const { service, complete, google } = setup();
+    const { service, complete, google, events } = setup();
     const failure = Object.assign(new Error('token abc for user@example.com'), { code: 'OAUTH_X' });
     google.authorizationUrl.mockRejectedValue(failure);
     google.exchangeCode.mockRejectedValue(failure);
@@ -196,5 +247,7 @@ describe('GoogleLoginService', () => {
       ['Google sign-in failed: Error (OAUTH_X)'],
       ['Google sign-in failed: Error (OAUTH_X)'],
     ]);
+    // Only the callback is an attempt: before it nobody has been identified
+    expect(events.record.mock.calls).toEqual([['login_failed', undefined]]);
   });
 });

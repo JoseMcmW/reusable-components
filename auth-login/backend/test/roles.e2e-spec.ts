@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { authConfigSchema } from '@auth-login/contract';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ConfigService } from '@nestjs/config';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AdminSeedService } from '../src/modules/auth/application/admin-seed.service.js';
 import { type AuthApp, createAuthApp, PASSWORD, sha256 } from './support/auth-app.js';
 
@@ -105,6 +106,19 @@ describe('roles and admin seed (H6)', () => {
     const user = await ctx.createUser();
     await expect(seed.ensureAdmin(user.email, 'short')).rejects.toThrow();
     expect(await find(user.email)).toEqual(user);
+  });
+
+  it('rejects the published password in production, and only there', async () => {
+    const published = 'dev-only-admin-password';
+    const email = ctx.newEmail();
+    const config = ctx.app.get(ConfigService);
+    const get = vi.spyOn(config, 'get').mockReturnValue('production');
+
+    await expect(seed.ensureAdmin(email, published)).rejects.toThrow('ADMIN_PASSWORD must not be the value of .env.example');
+    expect(await ctx.prisma.user.findUnique({ where: { email } })).toBeNull();
+
+    get.mockRestore();
+    expect(await seed.ensureAdmin(email, published)).toBe('created');
   });
 
   it('GET /auth/config reports Google as disabled without credentials', async () => {

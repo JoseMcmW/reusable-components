@@ -94,7 +94,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 120s
+      # Covers the first npm ci, which takes minutes on a slow or busy machine
+      start_period: 300s
 
   web:
     build:
@@ -124,7 +125,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 120s
+      start_period: 300s
 
 volumes:
   db_data:

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { SessionAuthenticator } from '../../common/auth/session-authenticator.js';
 import { MailModule } from '../mail/mail.module.js';
 import { AdminSeedService } from './application/admin-seed.service.js';
+import { AuthEvents } from './application/auth-events.js';
 import { GoogleLoginService } from './application/google-login.service.js';
 import { GoogleOidcPort } from './application/google-oidc.port.js';
 import { LoginService } from './application/login.service.js';
@@ -30,6 +31,7 @@ import { SessionCookie } from './http/session-cookie.js';
     AuthTokenRepository,
     OAuthAccountRepository,
     TransactionRunner,
+    AuthEvents,
     { provide: PasswordHasher, useClass: Argon2PasswordHasher },
     SessionService,
     { provide: SessionAuthenticator, useExisting: SessionService },

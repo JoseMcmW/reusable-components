@@ -32,3 +32,18 @@ export const alreadyRegisteredEmail = (loginUrl: string, recoveryUrl: string): C
   const { subject, intro, action, outro } = mailTexts.alreadyRegistered;
   return layout(subject, intro(recoveryUrl), { label: action, url: loginUrl }, outro);
 };
+
+export const passwordChangedEmail = (url: string): Content => {
+  const { subject, intro, action, outro } = mailTexts.passwordChanged;
+  return layout(subject, intro, { label: action, url }, outro);
+};
+
+export const googleLinkedEmail = (url: string): Content => {
+  const { subject, intro, action, outro } = mailTexts.googleLinked;
+  return layout(subject, intro, { label: action, url }, outro);
+};
+
+export const googleClaimedEmail = (url: string): Content => {
+  const { subject, intro, action, outro } = mailTexts.googleClaimed;
+  return layout(subject, intro, { label: action, url }, outro);
+};

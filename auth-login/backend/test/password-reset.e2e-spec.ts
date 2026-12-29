@@ -1,5 +1,6 @@
 import argon2 from 'argon2';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mailTexts } from '../src/modules/mail/templates/texts.js';
 import { type AuthApp, createAuthApp, PASSWORD, sha256 } from './support/auth-app.js';
 
 const NEW_PASSWORD = 'a brand new password';
@@ -71,6 +72,38 @@ describe('password recovery (H5)', () => {
     }
   });
 
+  it('tells the owner by email, without a token, and only when the password changed', async () => {
+    const user = await ctx.createUser();
+    const notices = () => ctx.mail.to(user.email).filter(({ subject }) => subject === mailTexts.passwordChanged.subject);
+    await forgot(user.email);
+    const token = ctx.mail.token(user.email);
+
+    await reset(token, 'short');
+    await ctx.idle();
+    expect(notices()).toEqual([]);
+
+    await reset(token);
+    await ctx.idle();
+    expect(notices()).toHaveLength(1);
+    expect(notices()[0]!.text).toContain(`${process.env.APP_URL}/forgot-password\n`);
+    expect(notices()[0]!.text).not.toContain('token=');
+  });
+
+  it('changes the password although the notice cannot be sent', async () => {
+    const user = await ctx.createUser();
+    await forgot(user.email);
+    const token = ctx.mail.token(user.email);
+
+    ctx.mail.failing = true;
+    try {
+      expect((await reset(token)).status).toBe(204);
+      await ctx.idle();
+    } finally {
+      ctx.mail.failing = false;
+    }
+    await ctx.signedIn(user.email, NEW_PASSWORD);
+  });
+
   it('lets an account without password define one', async () => {
     const user = await ctx.createUser({ password: null });
     await forgot(user.email);
@@ -117,12 +150,15 @@ describe('password recovery (H5)', () => {
     expect(responses.map((response) => response.status).sort()).toEqual([204, 400, 400, 400, 400]);
   });
 
-  it('leaves a single pending token after concurrent requests', async () => {
+  it('leaves a single token after concurrent requests, without piling up the previous ones', async () => {
     const user = await ctx.createUser();
 
     await Promise.all([forgot(user.email), forgot(user.email), forgot(user.email)]);
     await ctx.idle();
 
-    expect(await ctx.prisma.authToken.count({ where: { userId: user.id, usedAt: null } })).toBe(1);
+    expect(await ctx.prisma.authToken.findMany({ where: { userId: user.id } })).toMatchObject([{ usedAt: null }]);
+    await reset(ctx.mail.token(user.email));
+    await forgot(user.email);
+    expect(await ctx.prisma.authToken.findMany({ where: { userId: user.id } })).toMatchObject([{ usedAt: null }]);
   });
 });

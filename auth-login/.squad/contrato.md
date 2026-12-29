@@ -111,7 +111,7 @@ model OAuthAccount {
 }
 ```
 
-Limpieza de sesiones y tokens vencidos: se borran al leerlos vencidos; un job periódico queda fuera del MVP (limitación documentada).
+Limpieza: una sesión vencida se borra al intentar usarla y cuando su dueño vuelve a entrar; los tokens de un tipo, al emitir otro. No hay job periódico: quedan las sesiones vencidas de quien no vuelve y, como mucho, un token de cada tipo por usuario (limitación documentada).
 
 ## Auth y permisos
 
@@ -157,11 +157,11 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
 
 ### Tokens de un solo uso (verificación y recuperación)
 - 32 bytes aleatorios base64url; se guarda el SHA-256. Vencen: verificación `EMAIL_VERIFICATION_TTL_HOURS` (24), recuperación `PASSWORD_RESET_TTL_MINUTES` (30).
-- Emitir uno nuevo marca como usados los pendientes del mismo tipo y usuario.
+- Emitir uno nuevo borra los anteriores del mismo tipo y usuario, usados o no.
 - Consumo atómico: `updateMany where { tokenHash, type, usedAt: null, expiresAt > now } set usedAt = now`; si no afecta 1 fila → `400 INVALID_OR_EXPIRED_TOKEN` (mismo error para inexistente, usado o vencido).
 - Los enlaces apuntan al **frontend** (`APP_URL/verify-email?token=…`, `APP_URL/reset-password?token=…`), que hace `POST` a la API. Así los escáneres de correo que abren enlaces no consumen el token.
 - Verificar email exige token **y contraseña** de la cuenta. Orden: validar el token (si no sirve, 400), comprobar la contraseña (si no coincide o la cuenta no tiene, `401 INVALID_CREDENTIALS` y el token **no** se consume), y recién entonces consumirlo. Quien no conozca la contraseña (por ejemplo, porque un tercero registró su email) usa "recuperar contraseña", que define la propia y marca el email verificado.
-- Verificar email no inicia sesión. Restablecer contraseña marca el email como verificado (prueba control del correo), borra todas las sesiones y anula los demás tokens de recuperación.
+- Verificar email no inicia sesión. Restablecer contraseña marca el email como verificado (prueba control del correo), borra todas las sesiones, anula los demás tokens de recuperación y avisa a la persona por correo.
 
 ### Respuestas que no revelan existencia de cuentas
 - `register`, `email/resend` y `password/forgot` responden siempre `202` con el mismo cuerpo, y el trabajo pesado (hash, envío) se hace igual en todos los casos.
@@ -181,6 +181,7 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
      - **Existe y está verificado** → crea `OAuthAccount` y vincula **solo si Google es autoritativo para el email**: el email termina en `@gmail.com`, o el ID token trae `hd` igual al dominio del email (comparación sin distinguir mayúsculas). Si no lo es, no vincula ni crea sesión y rechaza (`google_link_requires_password`).
      - **Existe y NO está verificado** → posible pre-registro de un atacante: vincula, marca verificado, **anula `passwordHash`**, borra todas las sesiones y tokens pendientes. El dueño real puede definir contraseña con "recuperar contraseña".
      - **Ya tiene otra cuenta Google vinculada** (otro `sub`) → rechaza (`google_account_conflict`).
+     - Al vincular Google a una cuenta que ya existía, se avisa a su dueño por correo.
   4. Crea sesión (misma cookie que el login) y redirige a `APP_URL + returnTo`.
 - Errores del callback: redirige a `APP_URL/login?error=<code>` con `code` en `google_failed`, `google_email_not_verified`, `google_account_conflict`, `google_disabled`, `google_link_requires_password`, `google_rate_limited`. Nunca muestra detalles técnicos.
 - Al superar el rate limit, `/auth/google` y `/auth/google/callback` responden `302 APP_URL/login?error=google_rate_limited` con `Retry-After` (no JSON, porque son navegaciones del navegador). El callback borra la cookie `oauth` también en este caso.
@@ -188,7 +189,7 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
 
 ### Roles
 - `user` (por defecto) y `admin`. `@Roles('admin')` + `RolesGuard` (después de `SessionGuard`) → `403 FORBIDDEN`.
-- Primer admin: `npm run seed:admin -w backend` con `ADMIN_EMAIL` y `ADMIN_PASSWORD`; crea el usuario verificado como admin. Si existe y no es admin o no está verificado, lo promueve **redefiniendo la contraseña** con `ADMIN_PASSWORD`, lo marca verificado y borra sus sesiones y tokens. Si ya es admin verificado no cambia nada (e informa que `ADMIN_PASSWORD` se ignora). Idempotente.
+- Primer admin: `npm run seed:admin -w backend` con `ADMIN_EMAIL` y `ADMIN_PASSWORD`; crea el usuario verificado como admin. Si existe y no es admin o no está verificado, lo promueve **redefiniendo la contraseña** con `ADMIN_PASSWORD`, lo marca verificado y borra sus sesiones y tokens. Si ya es admin verificado no cambia nada (e informa que `ADMIN_PASSWORD` se ignora). Idempotente. En producción no acepta la contraseña de `.env.example`.
 - Frontend: `RequireRole` en la ruta padre `/admin`; la autorización real es la del backend.
 
 ## Endpoints (entrada, salida, errores)
@@ -199,7 +200,7 @@ Prefijo global `/api`. JSON. Esquemas en `contract/src/` (nombres entre parénte
 ```json
 { "error": { "code": "VALIDATION_ERROR", "message": "Human readable", "details": [{ "path": "email", "message": "Invalid email address" }] } }
 ```
-`details` solo en `VALIDATION_ERROR`. Códigos (`errorCodeSchema`): `VALIDATION_ERROR` 400, `INVALID_OR_EXPIRED_TOKEN` 400, `UNAUTHENTICATED` 401, `INVALID_CREDENTIALS` 401, `EMAIL_NOT_VERIFIED` 403, `CSRF_INVALID` 403, `FORBIDDEN` 403, `NOT_FOUND` 404, `RATE_LIMITED` 429, `INTERNAL_ERROR` 500. Un filtro global traduce toda excepción a este formato; los 500 no exponen detalles y se loguean.
+`details` solo en `VALIDATION_ERROR`. Códigos (`errorCodeSchema`): `VALIDATION_ERROR` 400, `INVALID_OR_EXPIRED_TOKEN` 400, `UNAUTHENTICATED` 401, `INVALID_CREDENTIALS` 401, `EMAIL_NOT_VERIFIED` 403, `CSRF_INVALID` 403, `FORBIDDEN` 403, `NOT_FOUND` 404, `PAYLOAD_TOO_LARGE` 413, `UNSUPPORTED_MEDIA_TYPE` 415, `RATE_LIMITED` 429, `INTERNAL_ERROR` 500. Un filtro global traduce toda excepción a este formato; los 500 no exponen detalles y se loguean.
 
 ### Tipos comunes
 - `PublicUser` (`publicUserSchema`): `{ id: string, email: string, role: "user" | "admin", emailVerified: boolean, hasPassword: boolean }`
@@ -207,7 +208,7 @@ Prefijo global `/api`. JSON. Esquemas en `contract/src/` (nombres entre parénte
 
 | Método y ruta | Auth | Entrada | Salida OK | Errores |
 |---|---|---|---|---|
-| `GET /health` | pública | — | `200 { status: "ok" }` | — |
+| `GET /health` | pública | — | `200 { status: "ok" }` | `503 { status: "unavailable" }` si la base de datos no contesta en 2 s |
 | `GET /auth/config` | pública | — | `200 { googleEnabled: boolean }` | — |
 | `GET /auth/csrf` | pública | — | `200 { csrfToken: string }` + cookie `csrf` | — |
 | `POST /auth/register` | pública | `{ email, password }` (`registerSchema`) | `202 AcceptedResponse` | 400, 403 CSRF, 429 |
@@ -230,13 +231,13 @@ Swagger: `/api/docs` solo con `NODE_ENV=development`.
 
 | Variable | Ejemplo / defecto | Requerida | Uso |
 |---|---|---|---|
-| `NODE_ENV` | `development` | sí | `production` exige `COOKIE_SECURE=true` |
+| `NODE_ENV` | `development` | sí | `production` exige `COOKIE_SECURE=true`, URLs con `https`, un `COOKIE_SECRET` que no sea el de `.env.example` y `TRUST_PROXY` distinto de `true` |
 | `PORT` | `3000` | no | Puerto del backend |
 | `DATABASE_URL` | `postgresql://auth:auth@localhost:5432/auth_login` | sí | Prisma |
 | `APP_URL` | `http://localhost:5173` | sí | Origen público del frontend: enlaces de correo, chequeo de `Origin`, redirects |
 | `COOKIE_SECRET` | 32+ caracteres aleatorios | sí | HMAC de cookies `csrf` y `oauth` |
 | `COOKIE_SECURE` | `false` | sí | `true` en producción (activa prefijo `__Host-`) |
-| `TRUST_PROXY` | `false` | no | `true` o número de saltos detrás de un proxy |
+| `TRUST_PROXY` | `false` | no | Número de saltos detrás de un proxy. `true` confía en cualquiera: solo para pruebas |
 | `SESSION_TTL_DAYS` | `30` | no | Vencimiento absoluto |
 | `SESSION_IDLE_DAYS` | `7` | no | Vencimiento por inactividad |
 | `EMAIL_VERIFICATION_TTL_HOURS` | `24` | no | |

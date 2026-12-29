@@ -93,7 +93,7 @@ describe('responses', () => {
   });
 
   it('errorResponseSchema accepts only known codes', () => {
-    expect(errorCodeSchema.options).toHaveLength(10);
+    expect(errorCodeSchema.options).toHaveLength(12);
     const error = { code: 'VALIDATION_ERROR', message: 'Invalid', details: [{ path: 'email', message: 'x' }] };
     expect(errorResponseSchema.safeParse({ error }).success).toBe(true);
     expect(errorResponseSchema.safeParse({ error: { code: 'OTHER', message: 'x' } }).success).toBe(false);

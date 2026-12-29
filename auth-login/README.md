@@ -1,4 +1,4 @@
-# auth-login 0.6.1
+# auth-login 0.7.0
 
 Login listo para copiar a una app nueva, para no volver a planificarlo ni programarlo:
 
@@ -193,11 +193,11 @@ Una sola plantilla, `.env.example`. El backend valida al arrancar y termina con 
 
 | Variable | Valor en `.env.example` | Requerida | Uso |
 |---|---|---|---|
-| `NODE_ENV` | `development` | sí | `production` exige `COOKIE_SECURE=true` y desactiva Swagger |
+| `NODE_ENV` | `development` | sí | `production` desactiva Swagger y exige una configuración segura (ver [Producción](#producción)) |
 | `PORT` | `3000` | no | Puerto del backend |
 | `DATABASE_URL` | `postgresql://auth:auth@localhost:5432/auth_login` | sí | PostgreSQL |
 | `APP_URL` | `http://localhost:5173` | sí | Origen público del frontend: enlaces de correo, control de `Origin` y redirects |
-| `COOKIE_SECRET` | valor de desarrollo | sí | 32 caracteres o más; firma las cookies `csrf` y `oauth`. **Generá uno propio** |
+| `COOKIE_SECRET` | valor de desarrollo | sí | 32 caracteres o más; firma las cookies `csrf` y `oauth`. **Generá uno propio**: en producción, el de desarrollo no se acepta |
 | `COOKIE_SECURE` | `false` | sí | `true` en producción (cookies `Secure` con prefijo `__Host-`) |
 | `TRUST_PROXY` | `false` | no | Número de proxies delante de la API (ver [avisos](#limitaciones-y-avisos)) |
 | `SESSION_TTL_DAYS` | `30` | no | Vencimiento absoluto de la sesión |
@@ -225,7 +225,7 @@ docker compose exec api npm run seed:admin -w backend
 docker compose exec -e ADMIN_EMAIL=otra@example.com -e ADMIN_PASSWORD=<contraseña> api npm run seed:admin -w backend
 ```
 
-Requiere las migraciones aplicadas. La contraseña cumple la misma política que el registro (12 a 128 caracteres).
+Requiere las migraciones aplicadas. La contraseña cumple la misma política que el registro (12 a 128 caracteres). En producción no se acepta la de `.env.example`.
 
 - Si el usuario no existe, lo crea verificado y con rol `admin`.
 - Si existe y no es admin o no está verificado, lo promueve y **redefine su contraseña**, lo marca verificado y borra sus sesiones y enlaces pendientes.
@@ -260,6 +260,8 @@ Evitan que alguien se quede con la cuenta de otro:
 5. Si hay un usuario **sin verificar** (pudo registrarlo un tercero), se vincula, se marca verificado, **se anula su contraseña** y se borran sus sesiones y enlaces pendientes. El dueño puede definir otra con "recuperar contraseña".
 6. Si el usuario ya tiene vinculada otra cuenta de Google, se rechaza.
 
+Cuando Google se vincula a una cuenta que ya existía (reglas 4 y 5), su dueño recibe un aviso por correo.
+
 Todavía no se puede vincular ni desvincular Google desde la interfaz.
 
 ## Correo
@@ -270,6 +272,8 @@ En local, Mailpit recibe todo y no envía nada afuera. En producción, apuntá a
 - `SMTP_SECURE=false` para puertos con STARTTLS (habitualmente 587). Si hay `SMTP_USER`, STARTTLS es obligatorio: las credenciales no viajan en claro. Sin usuario, el cifrado es solo oportunista.
 - `MAIL_FROM` con un dominio verificado en el proveedor; configurá SPF, DKIM y DMARC.
 - `APP_URL` debe ser la URL pública real: con ella se arman los enlaces (`/verify-email?token=…`, `/reset-password?token=…`).
+
+Además de los enlaces de verificación y recuperación, se avisa a la persona cuando cambia su contraseña y cuando se vincula Google a su cuenta. La promoción con `seed:admin`, que también redefine la contraseña, no avisa: la hace quien opera la app.
 
 El envío se hace después de responder, en una cola en memoria, sin reintentos: si falla queda solo un error en el log (sin la dirección) y la persona tiene que volver a pedir el correo. El envío real con un proveedor no está probado.
 
@@ -552,25 +556,33 @@ docker build -f frontend/Dockerfile --target prod --build-context workspace=. -t
   ```powershell
   docker run --rm --env-file prod.env auth-api-build npm run db:migrate -w backend
   ```
-- **API**: `docker run --env-file prod.env -p 3000:3000 auth-api`.
+- **API**: `docker run --env-file prod.env -p 3000:3000 auth-api`. `GET /api/health` responde 200, o 503 si la base de datos no contesta. Las dos imágenes traen su `HEALTHCHECK`.
+- **Registro de actividad**: la API escribe en su salida una línea `AuthEvents` por cada acceso correcto o fallido (con contraseña o con Google), email verificado, contraseña cambiada y cuenta vinculada con Google. Incluye solo el identificador del usuario, sin emails, IP ni tokens. No registra los pedidos que frena el límite de intentos ni lo que hace `seed:admin`. Recuperar la contraseña (`password_changed`) y vincular Google a una cuenta sin verificar (`google_claimed`) también verifican el email, sin otra línea.
 - **Primer admin**, con `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el entorno:
   ```powershell
   docker run --rm --env-file prod.env -e ADMIN_EMAIL=admin@tu-dominio.com -e ADMIN_PASSWORD=<contraseña> auth-api npm run seed:admin
   ```
 - **Web**: la imagen sirve solo los archivos estáticos en el puerto 8080 (con fallback de SPA). `/api` responde 404 ahí: el proxy o el hosting que va delante tiene que enviar `/api` a la API bajo el mismo dominio.
-- **Cabecera de seguridad**: la imagen web envía `Content-Security-Policy`, que impide cargar código de otros sitios y mostrar el login dentro de otra página. Si tu app usa analítica, imágenes o fuentes externas, agregá sus orígenes en `frontend/server.mjs` y en su prueba. Si servís los archivos con otro hosting, configurá ahí la misma cabecera:
+- **Cabeceras de seguridad**: la imagen web envía las de abajo. `Content-Security-Policy` impide cargar código de otros sitios y mostrar el login dentro de otra página: si tu app usa analítica, imágenes o fuentes externas, agregá sus orígenes en `frontend/server.mjs` y en su prueba. `Permissions-Policy` bloquea cámara, micrófono y ubicación: sacá de ahí lo que tu app use. `Strict-Transport-Security` hace que el navegador recuerde por un año que ese dominio va siempre por HTTPS. Si servís los archivos con otro hosting, configurá ahí las mismas:
   ```text
   Content-Security-Policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), geolocation=(), microphone=()
+  Referrer-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
   ```
+- **Compresión**: la imagen web comprime los textos con gzip y evita reenviar lo que el navegador ya tiene.
 - `docker run --env-file` toma las comillas como parte del valor: en ese archivo escribí `MAIL_FROM` sin comillas.
 
 Antes de publicar:
 
-- `NODE_ENV=production`, `COOKIE_SECURE=true`, HTTPS.
-- `COOKIE_SECRET` aleatorio y propio, contraseña de base de datos real, SMTP real.
-- `APP_URL` y `GOOGLE_REDIRECT_URI` con el dominio público.
-- `TRUST_PROXY` con el número de saltos reales.
-- `Content-Security-Policy` en la respuesta de las páginas, con los orígenes externos que use tu app.
+- `NODE_ENV=production`. Con ese valor, la API no arranca si falta algo de esto:
+  - `COOKIE_SECURE=true`.
+  - `COOKIE_SECRET` propio, no el de `.env.example`.
+  - `APP_URL` y, si usás Google, `GOOGLE_REDIRECT_URI` con `https://`.
+  - `TRUST_PROXY` en `false` o con el número de saltos reales, no `true`.
+- Contraseña de base de datos real, SMTP real.
+- Las cabeceras de seguridad en la respuesta de las páginas, con los orígenes externos que use tu app.
 - Una sola instancia de la API (o cambiar el almacenamiento del límite de intentos).
 - Backups de PostgreSQL: son responsabilidad de la app. Para volver atrás, redesplegá la imagen anterior; Prisma no genera migraciones inversas, así que probá cada migración con un backup a mano.
 
@@ -579,11 +591,11 @@ Antes de publicar:
 Seguridad y operación:
 
 - **Google no está probado con credenciales reales.**
-- **`TRUST_PROXY=true` permite saltear los límites por IP**: la API cree cualquier `X-Forwarded-For` que mande el cliente. En producción usá el número de saltos (por ejemplo `1`).
+- **`TRUST_PROXY=true` permite saltear los límites por IP**: la API cree cualquier `X-Forwarded-For` que mande el cliente. Por eso en producción no se acepta: usá el número de saltos (por ejemplo `1`).
 - Todos los límites dependen de la IP (sola o junto al email): no hay un tope global por email. Quien rote direcciones puede seguir disparando registros, reenvíos y recuperaciones.
 - Los contadores del límite están en memoria: una sola instancia, y se reinician con el proceso.
 - La cola de tareas posteriores a la respuesta (correos y trabajo asociado) está en memoria y **no tiene tope**; un apagado normal la espera, una caída la pierde.
-- No hay limpieza periódica: sesiones y tokens vencidos se borran recién al intentar usarlos.
+- No hay limpieza periódica. Las sesiones vencidas de una persona se borran cuando vuelve a entrar: quedan solo las de quien no vuelve. De cada tipo de token queda como mucho uno por persona, aunque ya esté usado o vencido, hasta que pida otro.
 - Frontend y API deben compartir origen. No hay CORS; separar orígenes obliga a configurarlo con credenciales y revisar `SameSite`.
 - La sesión es tan segura como su configuración: en producción son imprescindibles HTTPS y `COOKIE_SECURE=true`.
 

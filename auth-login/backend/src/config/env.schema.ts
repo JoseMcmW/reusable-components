@@ -10,12 +10,19 @@ const trustProxy = z
   .regex(/^(true|false|\d+)$/, 'must be true, false or a number of hops')
   .transform((value) => (value === 'true' ? true : value === 'false' ? false : Number(value)));
 
+/** The secrets of .env.example start like this: anyone can read them, so production rejects them. */
+export const isPublishedSecret = (value: string): boolean => value.startsWith('dev-only-');
+
+/** Not for a URL that cannot be read: its own rule already reports it, and `new URL` would throw. */
+const lacksHttps = (url: string): boolean => URL.canParse(url) && new URL(url).protocol !== 'https:';
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']),
     PORT: port.default(3000),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-    APP_URL: z.url({ protocol: /^https?$/ }),
+    // Without the final slash: paths are appended to it
+    APP_URL: z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, '')),
     COOKIE_SECRET: z.string().min(32),
     COOKIE_SECURE: flag,
     TRUST_PROXY: trustProxy.default(false),
@@ -34,8 +41,17 @@ const envSchema = z
     GOOGLE_REDIRECT_URI: z.url({ protocol: /^https?$/ }).optional(),
   })
   .superRefine((env, ctx) => {
-    if (env.NODE_ENV === 'production' && !env.COOKIE_SECURE) {
-      ctx.addIssue({ code: 'custom', path: ['COOKIE_SECURE'], message: 'must be true when NODE_ENV=production' });
+    if (env.NODE_ENV === 'production') {
+      const reject = (name: keyof typeof env, problem: string) =>
+        ctx.addIssue({ code: 'custom', path: [name], message: `${problem} when NODE_ENV=production` });
+      if (!env.COOKIE_SECURE) reject('COOKIE_SECURE', 'must be true');
+      if (isPublishedSecret(env.COOKIE_SECRET)) reject('COOKIE_SECRET', 'must not be the value of .env.example');
+      if (lacksHttps(env.APP_URL)) reject('APP_URL', 'must use https');
+      if (env.GOOGLE_CLIENT_ID && env.GOOGLE_REDIRECT_URI && lacksHttps(env.GOOGLE_REDIRECT_URI)) {
+        reject('GOOGLE_REDIRECT_URI', 'must use https');
+      }
+      // It would trust any X-Forwarded-For, which lets clients dodge the rate limits
+      if (env.TRUST_PROXY === true) reject('TRUST_PROXY', 'must be false or a number of hops');
     }
     // One without the other would leave Google disabled without saying why
     if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {

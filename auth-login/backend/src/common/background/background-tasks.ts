@@ -1,4 +1,5 @@
 import { type BeforeApplicationShutdown, Injectable, Logger } from '@nestjs/common';
+import { errorLabel } from '../errors/error-label.js';
 
 /**
  * Work that must not delay or change a response, such as anything that depends on whether an account
@@ -11,11 +12,7 @@ export class BackgroundTasks implements BeforeApplicationShutdown {
 
   run(name: string, task: () => Promise<void>): void {
     const running: Promise<void> = task()
-      .catch((error: unknown) => {
-        // Name and code only: messages of mail and database errors may quote addresses
-        const { name: type, code } = (error ?? {}) as { name?: string; code?: string };
-        this.logger.error(`Task "${name}" failed: ${type ?? 'unknown error'}${code ? ` (${code})` : ''}`);
-      })
+      .catch((error: unknown) => this.logger.error(`Task "${name}" failed: ${errorLabel(error)}`))
       .finally(() => this.pending.delete(running));
     this.pending.add(running);
   }
