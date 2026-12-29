@@ -1,4 +1,4 @@
-# auth-login 0.7.0
+# auth-login 0.8.0
 
 Login listo para copiar a una app nueva, para no volver a planificarlo ni programarlo:
 

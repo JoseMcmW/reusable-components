@@ -3,9 +3,9 @@ Para continuar este proyecto en otra sesión: `/dev-squad retomar`.
 
 - Versión de la skill: 5
 - Proyecto: componente reusable `auth-login`
-- Fase actual: terminado, en mantenimiento. Última versión: 0.7.0 (2026-12-28)
-- Último avance: revisión completa del repositorio y sus arreglos, en las versiones 0.6.1 (limpieza y dependencias) y 0.7.0 (producción, avisos y servidor web)
-- Próximo paso: ninguno comprometido. Las mejoras abiertas están en el personal brain (`reusable-components-improvements`)
+- Fase actual: terminado, en mantenimiento. Última versión: 0.8.0 (2026-12-28)
+- Último avance: ronda 1 de paridad con mis-finanzas en la 0.8.0: avisos con Sonner (JOS-159) e imagen propia en el panel de marca (JOS-160)
+- Próximo paso: comparar las pantallas de acceso con mis-finanzas cuando termine su JOS-158, y que Jose elija qué diseño manda (JOS-161). El resto de las mejoras abiertas está en el personal brain (`reusable-components-improvements`)
 - Esperando del usuario: nada
 - Vía de GitHub: `gh` (cuenta JoseMcmW)
 - Identidades de Reviewer y QA: comentarios en el PR; Jose decidió no crear las GitHub Apps por ahora
@@ -16,7 +16,7 @@ Para continuar este proyecto en otra sesión: `/dev-squad retomar`.
 ## Sin probar
 - Google con credenciales reales (las carga Jose en `.env`), también contra la imagen web con sus cabeceras.
 - SMTP real y HTTPS en producción.
-- Safari, dispositivos móviles reales, lector de pantalla e IME.
+- Safari, dispositivos móviles reales, lector de pantalla e IME. El toque sobre el aviso de la 0.8.0 se probó solo emulado en Chromium.
 - La integración de la 0.2.0 en la app de finanzas no se verificó desde este repositorio.
 
 ## Versiones
@@ -24,6 +24,7 @@ El detalle de cada una está en `../CHANGELOG.md` y sus decisiones, en `decision
 
 | Versión | Fecha | PR | Verificación |
 |---|---|---|---|
+| 0.8.0 | 2026-12-28 | #42 | QA sobre b73fbed; Reviewer sobre 76b99f8 (después solo cambió una E2E). E2E completa sobre 76b99f8: 56/56 y 13/13 |
 | 0.7.0 | 2026-12-28 | #40 | Reviewer sobre 4d5dc1e y QA sobre 3c0ee3d; entre los dos solo cambiaron el README, el changelog y un test. E2E 69/70 sobre 8106d66: el que falló medía la pantalla antes de que cargara; corregido, pasó sobre 3c0ee3d |
 | 0.6.1 | 2026-12-28 | #39 | Reviewer sobre 010ff04 y QA sobre 4315bdb; después solo cambió el changelog. E2E 70/70 sobre 4315bdb |
 | 0.6.0 | 2026-12-28 | #37 | Reviewer y QA sobre f1e1ab9. E2E 70/70 sobre 61f2bd1, antes de mover el servidor a `frontend/server.mjs` |

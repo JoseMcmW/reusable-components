@@ -4,7 +4,7 @@ Base aprobada desde 0.4.0: propuesta B de `prototipos/C-premium.html` (antes, `p
 - Una sola escena: la marca a un lado (lema grande y anillos de fondo) y el formulario en una tarjeta. Menos de 760 px: solo la tarjeta, encabezada por el logo y el nombre. La marca se cambia en `frontend/src/shared/content/brand.ts`.
 - Orden del login: título, "Continuar con Google", separador, email, contraseña, enlaces (olvidé / crear cuenta), botón primario.
 - Mismo layout público para registro, verificación y recuperación.
-- Errores: los de un campo, debajo del campo; los generales, en un aviso acoplado al pie, que no tapa ningún control (0.5.0). La página se desplaza en `#app-scroll`.
+- Errores: los de un campo, debajo del campo; los generales, en un toast de Sonner arriba al centro (0.8.0), uno a la vez, que se cierra con su botón o con Escape. La página se desplaza en la ventana y cada pantalla arranca arriba.
 - Soporte visual: desde 320 px de ancho y letra de hasta el 200 %.
 - Estados obligatorios: carga, error (por campo y general), éxito y vacío; foco visible y uso por teclado.
 - Tema claro y oscuro desde 0.2.0 (sistema por defecto, elección guardada); todo por variables CSS para cambiarlo en cada app.
