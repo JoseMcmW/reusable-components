@@ -3,7 +3,7 @@ Para continuar este proyecto en otra sesión: `/dev-squad retomar`.
 
 - Versión de la skill: 5
 - Proyecto: componente reusable `auth-login`
-- Fase actual: terminado, en mantenimiento. Última versión: 0.11.0 (2026-12-29)
+- Fase actual: terminado, en mantenimiento. Última versión: 0.11.1 (2026-12-29)
 - Último avance: ronda 3: plantilla común de correos (0.10.0, JOS-164), E2E de CSP sobre la imagen de producción (JOS-165) y cambio de correo con límite por usuario (0.11.0, JOS-166). Correr la E2E en paralelo quedó analizado y sin implementar (RC-064)
 - Próximo paso: ninguno en curso. En el diseño de acceso manda el del componente (JOS-161); queda pendiente que mis-finanzas lo adopte en su repo (RC-062). La baja de cuenta (RC-059) y la E2E en paralelo (RC-064) se rechazaron. Las mejoras abiertas están en el personal brain (`reusable-components-improvements`)
 - Esperando del usuario: nada
@@ -24,6 +24,7 @@ El detalle de cada una está en `../CHANGELOG.md` y sus decisiones, en `decision
 
 | Versión | Fecha | PR | Verificación |
 |---|---|---|---|
+| 0.11.1 | 2026-12-29 | #51 | Reviewer y QA sobre 76a7fd3; CI local completa sobre 7c7d433 (app 57/57, Google 14/14, prod 3/3). Después solo cambió el título del README |
 | 0.11.0 | 2026-12-29 | #48 | Reviewer y QA; CI local completa sobre b8ad90c (app 57/57, Google 13/13, prod 3/3). Después solo se sumó una E2E de Google: spec 14/14 sobre 2a8f8be |
 | 0.10.0 | 2026-12-29 | #46 y #47 | Reviewer y QA en cada PR; en el #47 el Reviewer aprobó 01a834b y después hubo rebase y cambios de documentación. CI local completa sobre 4423937: 56/56, 13/13 y 3/3 |
 | 0.9.0 | 2026-12-29 | #44 | Reviewer sobre 8f362dc y QA sobre 961018e; después solo cambiaron pruebas y documentos. E2E completa sobre 0483374: 56/56 y 13/13 |
