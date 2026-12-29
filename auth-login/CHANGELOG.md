@@ -14,8 +14,8 @@ Sin cambios en el contrato HTTP, la base de datos ni las rutas. Cambian la forma
 
 ### Cambiado
 
-- Los errores generales se muestran con Sonner (`sonner` 2.0), arriba al centro y encima de la página, en lugar del aviso acoplado al pie. Siguen de a uno, los que esperan no vencen y el resto dura 8 s (ahora el tiempo se detiene con el puntero encima o la pestaña oculta), y se cierran con su botón o con Escape. Un clic sobre el aviso ya no lo cierra, y los lectores de pantalla lo anuncian sin interrumpir (`polite`, antes `assertive`). El atajo Alt+T de Sonner queda desactivado.
-- La página se desplaza en la ventana, ya no en `#app-scroll`.
+- Los errores generales se muestran con Sonner (`sonner` 2.0), arriba al centro y encima de la página, en lugar del aviso acoplado al pie. Siguen de a uno, los que esperan no vencen y el resto dura 8 s (ahora el tiempo se detiene con el puntero encima o la pestaña oculta), y se cierran con su botón o con Escape. Un clic sobre el aviso ya no lo cierra, y los lectores de pantalla lo anuncian sin interrumpir (`polite`, antes `assertive`). El atajo Alt+T de Sonner queda desactivado, y también el gesto de deslizarlo para descartarlo: el dedo desplaza el mensaje largo, con el botón de cerrar siempre a la vista.
+- La página se desplaza en la ventana, ya no en `#app-scroll`. Cada pantalla sigue arrancando arriba, también al volver con Atrás (`history.scrollRestoration` en `manual`).
 - El build del frontend quita los estilos que Sonner inyecta al ejecutarse y usa su hoja como archivo, para no cambiar la `Content-Security-Policy`.
 
 ### Quitado

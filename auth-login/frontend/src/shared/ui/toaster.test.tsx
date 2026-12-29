@@ -41,6 +41,19 @@ test('shows only the latest message and removes it after a while', () => {
   expect(toasts()).toHaveLength(0);
 });
 
+test('a touch that the browser takes over to scroll does not leave its time stopped', () => {
+  render(<Toaster />);
+  show('boom');
+  const card = toasts()[0]!;
+  // Not in jsdom
+  card.setPointerCapture = () => {};
+
+  fireEvent.pointerDown(card, { pointerId: 1 });
+  fireEvent.pointerCancel(card, { pointerId: 1 });
+  passTime(TOAST_DURATION_MS);
+  expect(toasts()).toHaveLength(0);
+});
+
 test('is announced by a live region that is already in the page', () => {
   render(<Toaster />);
   const region = screen.getByRole('region', { name: new RegExp(texts.common.notices) });

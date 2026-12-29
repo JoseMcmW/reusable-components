@@ -238,6 +238,22 @@ test('a general error fits a small screen with large text', async ({ page }) => 
   // Whatever does not fit is reached by scrolling the toast, not cut
   expect(await shown.evaluate((element) => getComputedStyle(element).overflowY)).toBe('auto');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  // A finger scrolls it, and the close button stays in sight
+  await settled(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await cdp.send('Input.synthesizeScrollGesture', {
+    x: box.x + box.width / 2,
+    y: box.y + box.height / 2,
+    yDistance: -1000,
+    gestureSourceType: 'touch',
+  });
+  await expect.poll(() => shown.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThan(1);
+  expect(await shown.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(closeToast(page)).toBeInViewport({ ratio: 1 });
+  expect((await closeToast(page).boundingBox())!.y).toBeGreaterThanOrEqual(box.y);
+
   await closeToast(page).click();
   await expect(shown).toHaveCount(0);
 });

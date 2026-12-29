@@ -242,7 +242,9 @@
 .ui-toaster [data-sonner-toast][data-styled='true'] [data-icon] svg { margin: 0; }
 /* At the end of the row and inside the toast: at its corner, the scroll of a long message would cut it */
 .ui-toaster [data-sonner-toast][data-styled='true'] [data-close-button] {
-  position: static;
+  /* Stays in sight while a long message scrolls */
+  position: sticky;
+  inset: 0 auto auto;
   order: 1;
   flex: none;
   width: 2rem;
@@ -251,11 +253,11 @@
   transform: none;
   border: 0;
   border-radius: 0.5rem;
-  background: transparent;
+  background: var(--surface);
   color: var(--foreground);
 }
 /* Sonner paints it light on hover, also in the dark theme */
-.ui-toaster [data-sonner-toast][data-styled='true']:hover [data-close-button]:hover { background: color-mix(in oklab, var(--foreground) 10%, transparent); }
+.ui-toaster [data-sonner-toast][data-styled='true']:hover [data-close-button]:hover { background: color-mix(in oklab, var(--foreground) 10%, var(--surface)); }
 /* In a narrow toast, such as with large text on a small screen, the message takes the whole width: no icon, and the
    button above it */
 @container (max-width: 14rem) {

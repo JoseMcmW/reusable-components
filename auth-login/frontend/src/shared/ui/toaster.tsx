@@ -31,6 +31,8 @@ export function Toaster() {
     <div
       // A click leaves the focus on what the person was using, and its keys keep scrolling the page
       onMouseDown={(event) => event.preventDefault()}
+      // A finger that scrolls ends in `pointercancel`, which Sonner ignores: its time would stay stopped
+      onPointerCancel={({ target, pointerId }) => target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId }))}
       onFocus={(event) => {
         const from = event.relatedTarget as HTMLElement | null;
         // Without one, as when the window gets the focus back, the last known origin is kept
@@ -45,6 +47,8 @@ export function Toaster() {
         mobileOffset={offset}
         style={style}
         closeButton
+        // No swipe to dismiss: the finger is for scrolling a long message
+        swipeDirections={[]}
         // No Alt+T of its own: Sonner would also add it to the name of the region
         hotkey={[]}
         icons={{ error: <ToastIcon origin={origin} />, close: <CloseIcon className="size-4" /> }}
