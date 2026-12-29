@@ -1,16 +1,11 @@
-import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { mockUser } from '@/mocks/handlers';
 import { texts } from '@/shared/content/texts';
-import { findHome, testPages } from '@/test/pages';
+import { findHome } from '@/test/pages';
 import { renderApp } from '@/test/render-app';
 import { api, server } from '@/test/server';
-import { AppShell } from './layouts/AppShell';
-import { createQueryClient } from './query-client';
-import { createRoutes } from './router';
 import { paths } from './routes';
 
 describe('application shell', () => {
@@ -64,24 +59,15 @@ describe('application shell', () => {
     expect(await screen.findByRole('heading', { name: texts.login.title })).toHaveFocus();
   });
 
-  it('starts each screen at its top, and can be scrolled with the keyboard on arrival', async () => {
-    const router = createMemoryRouter(createRoutes(testPages), { initialEntries: [paths.login] });
-    render(
-      <QueryClientProvider client={createQueryClient()}>
-        <AppShell>
-          <RouterProvider router={router} />
-        </AppShell>
-      </QueryClientProvider>,
-    );
-    const scroller = document.getElementById('app-scroll')!;
-    expect(scroller).toHaveFocus();
+  it('starts each screen at its top', async () => {
+    const { router } = renderApp(paths.login);
     await screen.findByRole('heading', { name: texts.login.title });
-    scroller.scrollTop = 100;
+    document.documentElement.scrollTop = 100;
 
     await act(() => router.navigate(paths.register));
 
     await screen.findByRole('heading', { name: texts.register.title });
-    expect(scroller.scrollTop).toBe(0);
+    expect(document.documentElement.scrollTop).toBe(0);
   });
 
   it('shows the not found page for unknown addresses', async () => {

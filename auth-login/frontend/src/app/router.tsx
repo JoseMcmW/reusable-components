@@ -1,7 +1,7 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { authPages } from '@/features/auth';
 import { LoadingState } from '@/shared/ui/loading-state';
-import { Screens } from './layouts/AppShell';
+import { Screens } from './layouts/Screens';
 import { GuestOnly } from './layouts/GuestOnly';
 import { ProtectedLayout } from './layouts/ProtectedLayout';
 import { PublicLayout } from './layouts/PublicLayout';

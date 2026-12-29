@@ -39,6 +39,7 @@ Después, arrancá como indica el [README](../README.md#instalación-y-arranque)
 | Cierre de sesión | `<LogoutButton />`, de `@/features/auth`, donde quieras |
 | Cómo lo reconocen los E2E | `e2e/support/home.ts` |
 | Nombre, lema y logo | `frontend/src/shared/content/brand.ts` (la imagen va en `frontend/public/`) |
+| Imagen del panel izquierdo del acceso (opcional) | `panelImage` en `brand.ts`; el archivo, en `frontend/public/` ([cómo se ve](../README.md#imagen-del-panel)) |
 | Textos, tono e idioma | `frontend/src/shared/content/texts.ts` y `backend/src/modules/mail/templates/texts.ts` |
 | Color de la marca (`--primary`) y colores de ambos temas | tokens en `frontend/src/index.css` |
 

@@ -10,19 +10,18 @@ import {
   PASSWORD,
   passwordField,
   register,
-  scroller,
   scrollToEnd,
-  scrollToStart,
   scrollTop,
   settled,
   submitLogin,
+  closeToast,
+  toast,
 } from '../../support/app';
 import { expect, test } from '../../support/fixtures';
 import { emailLink, subjects } from '../../support/mail';
 import { paths, texts } from '../../support/texts';
 
 const WRONG = 'wrong-password-123';
-const toast = (page: Page) => page.getByTestId('toast');
 
 /** Holds the answers of an endpoint until released; the request then reaches the real API. */
 async function hold(page: Page, url: string) {
@@ -84,7 +83,7 @@ for (const field of ['email', 'password'] as const) {
     await page.clock.fastForward(10 * 60_000);
     await expect(toast(page)).toBeVisible();
 
-    await button(page, texts.common.closeNotice).click();
+    await closeToast(page).click();
     await expect(toast(page)).toHaveCount(0);
   });
 }
@@ -149,7 +148,7 @@ test('verification: editing in flight leaves no mark, and retrying still verifie
 
 test('verification: closing and leaving take the waiting toast away', async ({ page }) => {
   await untoldVerification(page);
-  await button(page, texts.common.closeNotice).click();
+  await closeToast(page).click();
   await expect(toast(page)).toHaveCount(0);
 
   await untoldVerification(page);
@@ -227,44 +226,6 @@ test('an attempt the browser stops takes the toast of the previous one away', as
   await expect(toast(page)).toHaveCount(0);
 });
 
-for (const [width, height] of [
-  [760, 641],
-  [1280, 650],
-]) {
-  test(`at ${width}x${height}, tabbing to the submit button shows it above the toast`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
-    await page.goto(paths.login);
-    await submitLogin(page, newEmail('nobody'), WRONG);
-    await expect(toast(page)).toBeVisible();
-
-    await scrollToStart(page);
-    await passwordField(page).focus();
-    const submit = button(page, texts.login.submit);
-    for (let i = 0; i < 4 && !(await submit.evaluate((element) => element === document.activeElement)); i++) {
-      await page.keyboard.press('Tab');
-    }
-    await expect(submit).toBeFocused();
-    const box = (await submit.boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual((await toast(page).boundingBox())!.y);
-  });
-}
-
-test('messages that appear under the fields while the toast waits also get room', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 684 });
-  await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
-  await page.goto(paths.login);
-  await submitLogin(page, newEmail('nobody'), WRONG);
-  await expect(toast(page)).toBeVisible();
-
-  await emailField(page).fill('');
-  await passwordField(page).fill('');
-  await expect(page.locator('[id$="-error"]')).toHaveCount(2);
-  await scrollToEnd(page);
-  const submit = (await button(page, texts.login.submit).boundingBox())!;
-  expect(submit.y + submit.height).toBeLessThanOrEqual((await toast(page).boundingBox())!.y);
-});
-
 test('a new screen starts at its top, with the focus on its title, also with the toast open', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 });
   await page.goto(paths.login);
@@ -299,43 +260,36 @@ test('a toast that closes on its own gives the focus back', async ({ page }) => 
   await submitLogin(page, newEmail('nobody'), WRONG);
   await expect(toast(page)).toBeVisible();
   await expect(passwordField(page)).toBeFocused();
-  await button(page, texts.common.closeNotice).focus();
+  await closeToast(page).focus();
 
   await expect(toast(page)).toHaveCount(0);
   await expect(passwordField(page)).toBeFocused();
 });
 
-test('clicking a field that is partly out of view does not move the page', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 500 });
-  await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
-  await page.goto(paths.login);
-  await submitLogin(page, newEmail('nobody'), WRONG);
-  await expect(toast(page)).toBeVisible();
-  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-
-  // Leaves the lower half of the password field out of view, below the edge
-  const top = (await toast(page).boundingBox())!.y;
-  const down = (await passwordField(page).boundingBox())!.y + 24 - top;
-  await scroller(page).evaluate((element, y) => void (element.scrollTop += y), down);
-  const box = (await passwordField(page).boundingBox())!;
-  expect(box.y + box.height).toBeGreaterThan(top);
-  const before = await scrollTop(page);
-
-  await page.mouse.click(box.x + 20, box.y + 8);
-  await expect(passwordField(page)).toBeFocused();
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  expect(await scrollTop(page)).toBe(before);
-});
-
-test('with very large text on a short screen, the toast leaves room for the controls', async ({ page }) => {
+test('with very large text on a short screen, the toast leaves most of it free', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
   await page.goto(paths.login);
   await page.addStyleTag({ content: 'html { font-size: 32px }' });
   await submitLogin(page, newEmail('nobody'), WRONG);
   await expect(toast(page)).toBeVisible();
-  expect((await toast(page).boundingBox())!.height).toBeLessThanOrEqual(130);
-  await expect(button(page, texts.common.closeNotice)).toBeInViewport({ ratio: 1 });
+  expect((await toast(page).boundingBox())!.height).toBeLessThanOrEqual(165);
+  await expect(closeToast(page)).toBeInViewport({ ratio: 1 });
+});
+
+test('the toast shows at the top center', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(paths.login);
+  await submitLogin(page, newEmail('nobody'), WRONG);
+
+  // The one of the double effect of StrictMode, in this development build, does not stay
+  await expect(page.getByTestId('toast')).toHaveCount(1);
+  await expect.poll(async () => (await toast(page).boundingBox())?.y).toBe(16);
+  const box = (await toast(page).boundingBox())!;
+  // The page keeps room for a scrollbar, and everything in it is centered without that room
+  const width = await page.evaluate(() => document.body.getBoundingClientRect().width);
+  expect(box.x + box.width / 2).toBeCloseTo(width / 2, -1);
 });
 
 test('the page does not move when the toast comes or goes', async ({ page }) => {
@@ -350,12 +304,12 @@ test('the page does not move when the toast comes or goes', async ({ page }) => 
   await expect(toast(page)).toBeVisible();
   expect(await top()).toBe(before);
 
-  await button(page, texts.common.closeNotice).click();
+  await closeToast(page).click();
   await expect(toast(page)).toHaveCount(0);
   expect(await top()).toBe(before);
 });
 
-test('the waiting toast at 320 px does not keep the form out of reach', async ({ page }) => {
+test('the waiting toast at 320 px can be read and closed to reach the form', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const email = await createVerifiedUser(page, 'small');
   await page.goto(paths.login);
@@ -368,12 +322,8 @@ test('the waiting toast at 320 px does not keep the form out of reach', async ({
   const box = (await toast(page).boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
-  // Scrolling to the end shows the submit button
-  await scrollToEnd(page);
-  const submit = (await button(page, texts.login.submit).boundingBox())!;
-  expect(submit.y + submit.height).toBeLessThanOrEqual((await toast(page).boundingBox())!.y);
 
-  await button(page, texts.common.closeNotice).click();
+  await closeToast(page).click();
   await expect(toast(page)).toHaveCount(0);
   await passwordField(page).fill(PASSWORD);
   await button(page, texts.login.submit).click();

@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { msw } from 'msw/vite';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { noInjectedStyles } from './no-injected-styles.ts';
 import { brand } from './src/shared/content/brand.ts';
 import { texts } from './src/shared/content/texts.ts';
 
@@ -26,7 +27,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     // "mock" mode (npm run dev:mock) answers /api in the browser, without a backend
-    plugins: [content(), react(), tailwindcss(), ...(mode === 'mock' ? [msw()] : [])],
+    plugins: [content(), noInjectedStyles(), react(), tailwindcss(), ...(mode === 'mock' ? [msw()] : [])],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },

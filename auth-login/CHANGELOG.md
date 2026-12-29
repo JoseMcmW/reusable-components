@@ -4,6 +4,33 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.8.0 (2026-12-28)
+
+Sin cambios en el contrato HTTP, la base de datos ni las rutas. Cambian la forma del aviso de error y dónde se desplaza la página: leé «Al actualizar».
+
+### Agregado
+
+- `brand.panelImage`: imagen propia para el panel izquierdo de las pantallas de acceso. Vacía, se ven como antes.
+
+### Cambiado
+
+- Los errores generales se muestran con Sonner (`sonner` 2.0), arriba al centro y encima de la página, en lugar del aviso acoplado al pie. Siguen de a uno, los que esperan no vencen y el resto dura 8 s (ahora el tiempo se detiene con el puntero encima o la pestaña oculta), y se cierran con su botón o con Escape. Un clic sobre el aviso ya no lo cierra, y los lectores de pantalla lo anuncian sin interrumpir (`polite`, antes `assertive`). El atajo Alt+T de Sonner queda desactivado, y también el gesto de deslizarlo para descartarlo: el dedo desplaza el mensaje largo, con el botón de cerrar siempre a la vista.
+- La página se desplaza en la ventana, ya no en `#app-scroll`. Cada pantalla sigue arrancando arriba, también al volver con Atrás (`history.scrollRestoration` en `manual`).
+- El build del frontend quita los estilos que Sonner inyecta al ejecutarse y usa su hoja como archivo, para no cambiar la `Content-Security-Policy`.
+
+### Quitado
+
+- `AppShell` y la clase `ui-scroll`. `Screens` pasa a `app/layouts/Screens.tsx`, y `getToast` y `subscribeToToast` dejan de existir.
+
+### Al actualizar
+
+- Instalá las dependencias (`npm ci`; con Docker, volvé a levantar el servicio `web`): se suma `sonner`.
+- Si tu código usaba `#app-scroll` para desplazar la página, usá la ventana (`window.scrollTo`, `<ScrollRestoration>`). Lo mismo en tus pruebas: `e2e/support/app.ts` ya no exporta `scroller` ni `scrollToStart`.
+- Agregá el texto `texts.common.notices` y `panelImage: ''` en `brand.ts` si mantenés esos archivos con tus valores.
+- Si cambiaste `AppShell.tsx`, `toaster.tsx` o `vite.config.ts`, resolvé el conflicto quedándote con `<Toaster />` de `App.tsx` y el plugin `noInjectedStyles` (`frontend/no-injected-styles.ts`): sin él, la CSP bloquea los estilos del aviso.
+- Si actualizás `sonner` y el build falla por sus estilos, revisá cómo los inyecta antes de tocar la CSP.
+- Los toques al aspecto del aviso van en las reglas `.ui-toaster` de `index.css`.
+
 ## 0.7.0 (2026-12-28)
 
 Sin cambios en la base de datos ni en las rutas. Cambian la configuración que se acepta en producción y tres respuestas de la API: leé «Al actualizar».

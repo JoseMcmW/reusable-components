@@ -1,20 +1,21 @@
-import type { Locator, Page } from '@playwright/test';
+import type { CDPSession, Locator, Page } from '@playwright/test';
 import {
   ADMINS,
   button,
   emailField,
   googleButton,
+  heading,
   link,
   login,
   newEmail,
   passwordField,
   register,
-  scroller,
   scrollToEnd,
-  scrollToStart,
   scrollTop,
   settled,
   submitLogin,
+  toast,
+  closeToast,
 } from '../../support/app';
 import { expectAdminConfirmed, expectSignedInAs } from '../../support/home';
 import { expect, test } from '../../support/fixtures';
@@ -222,14 +223,43 @@ test('in the pages with a session the theme button also leaves with the page', a
   expect(await top()).toBeCloseTo(before - scrolled, 0);
 });
 
+/** A finger that moves up from a point, in short steps. */
+async function dragUp(cdp: CDPSession, x: number, from: number, distance: number) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] });
+  for (let moved = 4; moved <= distance; moved += 4) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from - moved }] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
 test('a general error fits a small screen with large text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 });
   await page.route('**/api/auth/login', (route) => route.fulfill({ status: 500, json: {} }));
   await page.goto(paths.login);
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   await submitLogin(page, newEmail('large'), 'wrong-password-000');
-  await expect(button(page, texts.common.closeNotice)).toBeInViewport();
-  expect((await page.getByTestId('toast').boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  const shown = toast(page);
+  await expect(shown).toContainText(texts.errors.INTERNAL_ERROR);
+  await expect(closeToast(page)).toBeInViewport({ ratio: 1 });
+  const box = (await shown.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  // Whatever does not fit is reached by scrolling the toast, not cut
+  expect(await shown.evaluate((element) => getComputedStyle(element).overflowY)).toBe('auto');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  // A finger scrolls it, and the close button stays in sight
+  await settled(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await dragUp(cdp, box.x + box.width / 2, box.y + box.height - 20, 200);
+  await expect.poll(() => shown.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThan(1);
+  expect(await shown.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(closeToast(page)).toBeInViewport({ ratio: 1 });
+  expect((await closeToast(page).boundingBox())!.y).toBeGreaterThanOrEqual(box.y);
+
+  await closeToast(page).click();
+  await expect(shown).toHaveCount(0);
 });
 
 test('the arrow and page keys scroll from the start, before any click', async ({ page }) => {
@@ -240,14 +270,14 @@ test('the arrow and page keys scroll from the start, before any click', async ({
   await expect.poll(() => scrollTop(page)).toBeGreaterThan(0);
 });
 
-test('after closing the toast with a click the keys keep scrolling the page', async ({ page }) => {
+test('after closing the toast with the mouse the keys keep scrolling the page', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 450 });
   await page.route('**/api/auth/login', (route) => route.fulfill({ status: 500, json: {} }));
   await page.goto(paths.login);
   await submitLogin(page, newEmail('click'), 'wrong-password-000');
-  await page.getByTestId('toast').click({ position: { x: 60, y: 20 } });
-  await expect(page.getByTestId('toast')).toBeHidden();
-  await scrollToStart(page);
+  await closeToast(page).click();
+  await expect(toast(page)).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.keyboard.press('PageDown');
   await expect.poll(() => scrollTop(page)).toBeGreaterThan(0);
 });
@@ -274,7 +304,7 @@ test('the home page with very large text has no horizontal scroll at 320 px', as
 });
 
 async function expectNoHorizontalScroll(page: Page, name: string) {
-  const size = await scroller(page).evaluate((element) => ({ content: element.scrollWidth, visible: element.clientWidth }));
+  const size = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, visible: document.documentElement.clientWidth }));
   expect.soft(size.content, name).toBeLessThanOrEqual(size.visible);
 }
 
@@ -317,3 +347,36 @@ for (const [width, height] of viewports) {
     await expectNoHorizontalScroll(page, 'admin');
   });
 }
+
+test('going back in the history also starts the screen at its top', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.goto(paths.login);
+  await expect(emailField(page)).toBeVisible();
+  await scrollToEnd(page);
+  expect(await scrollTop(page)).toBeGreaterThan(0);
+  await link(page, texts.login.createAccount).click();
+  await expect(heading(page, texts.register.title)).toBeFocused();
+
+  await page.goBack();
+  await expect(heading(page, texts.login.title)).toBeFocused();
+  expect(await scrollTop(page)).toBe(0);
+});
+
+test('a short finger drag on the toast does not leave it out of place', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.route('**/api/auth/login', (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(paths.login);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await submitLogin(page, newEmail('drag'), 'wrong-password-000');
+  await expect(toast(page)).toBeVisible();
+  await settled(page);
+  const start = (await toast(page).boundingBox())!;
+
+  await dragUp(cdp, start.x + start.width / 2, start.y + start.height / 2, 32);
+
+  // The swipe does not dismiss it: it stays where it was, with its close button in view
+  await expect(toast(page)).toBeVisible();
+  await expect.poll(async () => (await toast(page).boundingBox())?.y).toBeCloseTo(start.y, 0);
+  await expect(closeToast(page)).toBeInViewport({ ratio: 1 });
+});
