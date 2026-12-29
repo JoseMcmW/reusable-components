@@ -1,49 +1,30 @@
-import type { MailMessage } from '../application/mail.port.js';
+import { type Content, layout } from './layout.js';
 import { mailTexts } from './texts.js';
 
-/** Layout of the account emails; their texts are in texts.ts. */
-type Content = Omit<MailMessage, 'to'>;
+/** The account emails: their texts are in texts.ts and their design in layout.ts. */
 
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+type Texts = { subject: string; intro: string; action: string; outro: string };
 
-function layout(subject: string, intro: string, action: { label: string; url: string }, outro: string): Content {
-  return {
-    subject,
-    text: `${intro}\n\n${action.label}: ${action.url}\n\n${outro}\n`,
-    html: [
-      `<p>${escapeHtml(intro)}</p>`,
-      `<p><a href="${escapeHtml(action.url)}">${escapeHtml(action.label)}</a></p>`,
-      `<p>${escapeHtml(outro)}</p>`,
-    ].join(''),
-  };
-}
+const email = ({ subject, intro, action, outro }: Texts, url: string): Content =>
+  layout({ subject, intro, action: { label: action, url }, outro });
 
-export const verificationEmail = (url: string): Content => {
-  const { subject, intro, action, outro } = mailTexts.verification;
-  return layout(subject, intro, { label: action, url }, outro);
-};
+export const verificationEmail = (url: string): Content => email(mailTexts.verification, url);
 
-export const passwordResetEmail = (url: string): Content => {
-  const { subject, intro, action, outro } = mailTexts.passwordReset;
-  return layout(subject, intro, { label: action, url }, outro);
-};
+export const passwordResetEmail = (url: string): Content => email(mailTexts.passwordReset, url);
 
 export const alreadyRegisteredEmail = (loginUrl: string, recoveryUrl: string): Content => {
-  const { subject, intro, action, outro } = mailTexts.alreadyRegistered;
-  return layout(subject, intro(recoveryUrl), { label: action, url: loginUrl }, outro);
+  const { subject, intro, action, recovery, outro } = mailTexts.alreadyRegistered;
+  return layout({
+    subject,
+    intro,
+    action: { label: action, url: loginUrl },
+    secondary: { label: recovery, url: recoveryUrl },
+    outro,
+  });
 };
 
-export const passwordChangedEmail = (url: string): Content => {
-  const { subject, intro, action, outro } = mailTexts.passwordChanged;
-  return layout(subject, intro, { label: action, url }, outro);
-};
+export const passwordChangedEmail = (url: string): Content => email(mailTexts.passwordChanged, url);
 
-export const googleLinkedEmail = (url: string): Content => {
-  const { subject, intro, action, outro } = mailTexts.googleLinked;
-  return layout(subject, intro, { label: action, url }, outro);
-};
+export const googleLinkedEmail = (url: string): Content => email(mailTexts.googleLinked, url);
 
-export const googleClaimedEmail = (url: string): Content => {
-  const { subject, intro, action, outro } = mailTexts.googleClaimed;
-  return layout(subject, intro, { label: action, url }, outro);
-};
+export const googleClaimedEmail = (url: string): Content => email(mailTexts.googleClaimed, url);

@@ -100,13 +100,13 @@ const replacements = {
 const pattern = new RegExp(`@${COMPONENT}/|${COMPONENT.replaceAll('-', '_')}|${COMPONENT}|\\bApp <no-reply@example\\.com>`, 'g');
 const rename = (text) => text.replace(pattern, (match) => replacements[match]);
 
-function setBrand(text) {
+function setBrand(file, keys, text) {
   let result = text;
-  for (const [key, value] of [['title', displayName], ['headline', displayName]]) {
-    const line = new RegExp(`^(  ${key}: )'[^'\\n]*',`, 'm');
-    if (!line.test(result)) fail(`brand.ts has no "${key}" line to replace`);
-    // brand.ts uses single quotes
-    const quoted = `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
+  for (const key of keys) {
+    const line = new RegExp(`^( +${key}: )'[^'\\n]*',`, 'm');
+    if (!line.test(result)) fail(`${file} has no "${key}" line to replace`);
+    // Both files use single quotes
+    const quoted = `'${displayName.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
     result = result.replace(line, (_, start) => `${start}${quoted},`);
   }
   return result;
@@ -122,8 +122,14 @@ function plan(from, to, transform = rename) {
 }
 
 const BRAND = 'frontend/src/shared/content/brand.ts';
+/** Files that hold the name shown to people, and the keys that hold it. */
+const BRANDED = {
+  [BRAND]: ['title', 'headline'],
+  'backend/src/modules/mail/templates/texts.ts': ['brand'],
+};
 for (const file of files(source)) {
-  plan(join(source, file), join(target, file), file === BRAND ? (text) => setBrand(rename(text)) : rename);
+  const keys = BRANDED[file];
+  plan(join(source, file), join(target, file), keys ? (text) => setBrand(file, keys, rename(text)) : rename);
 }
 if (!existsSync(join(source, BRAND))) console.warn(`Note: no ${BRAND} in this version: set the title and panel texts by hand.`);
 

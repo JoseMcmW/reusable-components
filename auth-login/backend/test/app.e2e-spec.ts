@@ -123,7 +123,15 @@ describe('Swagger outside development', () => {
 
   it.each([
     ['test', {}],
-    ['production', { COOKIE_SECURE: 'true', APP_URL: 'https://app.example.com', TRUST_PROXY: '1' }],
+    [
+      'production',
+      {
+        COOKIE_SECURE: 'true',
+        COOKIE_SECRET: 'another-test-only-secret-0123456789abcdef',
+        APP_URL: 'https://app.example.com',
+        TRUST_PROXY: '1',
+      },
+    ],
   ])('is not served with NODE_ENV=%s', async (nodeEnv, env) => {
     for (const [name, value] of Object.entries({ NODE_ENV: nodeEnv, ...env })) vi.stubEnv(name, value);
     const app = await createApp();
