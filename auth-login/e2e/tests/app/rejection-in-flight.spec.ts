@@ -14,13 +14,14 @@ import {
   scrollTop,
   settled,
   submitLogin,
+  closeToast,
+  toast,
 } from '../../support/app';
 import { expect, test } from '../../support/fixtures';
 import { emailLink, subjects } from '../../support/mail';
 import { paths, texts } from '../../support/texts';
 
 const WRONG = 'wrong-password-123';
-const toast = (page: Page) => page.getByTestId('toast');
 
 /** Holds the answers of an endpoint until released; the request then reaches the real API. */
 async function hold(page: Page, url: string) {
@@ -82,7 +83,7 @@ for (const field of ['email', 'password'] as const) {
     await page.clock.fastForward(10 * 60_000);
     await expect(toast(page)).toBeVisible();
 
-    await button(page, texts.common.closeNotice).click();
+    await closeToast(page).click();
     await expect(toast(page)).toHaveCount(0);
   });
 }
@@ -147,7 +148,7 @@ test('verification: editing in flight leaves no mark, and retrying still verifie
 
 test('verification: closing and leaving take the waiting toast away', async ({ page }) => {
   await untoldVerification(page);
-  await button(page, texts.common.closeNotice).click();
+  await closeToast(page).click();
   await expect(toast(page)).toHaveCount(0);
 
   await untoldVerification(page);
@@ -259,7 +260,7 @@ test('a toast that closes on its own gives the focus back', async ({ page }) => 
   await submitLogin(page, newEmail('nobody'), WRONG);
   await expect(toast(page)).toBeVisible();
   await expect(passwordField(page)).toBeFocused();
-  await button(page, texts.common.closeNotice).focus();
+  await closeToast(page).focus();
 
   await expect(toast(page)).toHaveCount(0);
   await expect(passwordField(page)).toBeFocused();
@@ -273,7 +274,7 @@ test('with very large text on a short screen, the toast leaves most of it free',
   await submitLogin(page, newEmail('nobody'), WRONG);
   await expect(toast(page)).toBeVisible();
   expect((await toast(page).boundingBox())!.height).toBeLessThanOrEqual(165);
-  await expect(button(page, texts.common.closeNotice)).toBeInViewport({ ratio: 1 });
+  await expect(closeToast(page)).toBeInViewport({ ratio: 1 });
 });
 
 test('the toast shows at the top center', async ({ page }) => {
@@ -282,6 +283,8 @@ test('the toast shows at the top center', async ({ page }) => {
   await page.goto(paths.login);
   await submitLogin(page, newEmail('nobody'), WRONG);
 
+  // The one of the double effect of StrictMode, in this development build, does not stay
+  await expect(page.getByTestId('toast')).toHaveCount(1);
   await expect.poll(async () => (await toast(page).boundingBox())?.y).toBe(16);
   const box = (await toast(page).boundingBox())!;
   expect(box.x + box.width / 2).toBeCloseTo(1280 / 2, -1);
@@ -299,7 +302,7 @@ test('the page does not move when the toast comes or goes', async ({ page }) => 
   await expect(toast(page)).toBeVisible();
   expect(await top()).toBe(before);
 
-  await button(page, texts.common.closeNotice).click();
+  await closeToast(page).click();
   await expect(toast(page)).toHaveCount(0);
   expect(await top()).toBe(before);
 });
@@ -318,7 +321,7 @@ test('the waiting toast at 320 px can be read and closed to reach the form', asy
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
 
-  await button(page, texts.common.closeNotice).click();
+  await closeToast(page).click();
   await expect(toast(page)).toHaveCount(0);
   await passwordField(page).fill(PASSWORD);
   await button(page, texts.login.submit).click();

@@ -12,6 +12,7 @@ import {
   register,
   submitLogin,
   submitVerification,
+  toast,
 } from '../../support/app';
 import { expect, newPage, test } from '../../support/fixtures';
 import { emailLink, subjects } from '../../support/mail';
@@ -66,7 +67,7 @@ test('email verification: required to sign in, a wrong password keeps the link, 
   await expect(page).toHaveURL(/\/verify-email$/);
   await passwordField(page).fill('wrong-password-000');
   await button(page, texts.verification.submit).click();
-  await expect(page.getByTestId('toast')).toContainText(texts.verification.wrongPassword);
+  await expect(toast(page)).toContainText(texts.verification.wrongPassword);
   await expect(page.locator('form').getByText(texts.verification.wrongPassword)).toBeVisible();
   await expect(passwordField(page)).toBeFocused();
   await expect(link(page, texts.verification.recoverPassword)).toBeVisible();
@@ -114,7 +115,7 @@ test('password recovery: same answer, the reset closes sessions, single-use link
   await expect(other).toHaveURL(/\/login/);
   await link(page, texts.links.signIn).click();
   await submitLogin(page, email, PASSWORD);
-  await expect(page.getByTestId('toast')).toContainText(texts.errors.INVALID_CREDENTIALS);
+  await expect(toast(page)).toContainText(texts.errors.INVALID_CREDENTIALS);
   await login(page, email, next);
   await expectSignedInAs(page, email);
 

@@ -9,11 +9,12 @@ import {
   newEmail,
   passwordField,
   register,
-  scroller,
   scrollToEnd,
   scrollTop,
   settled,
   submitLogin,
+  toast,
+  closeToast,
 } from '../../support/app';
 import { expectAdminConfirmed, expectSignedInAs } from '../../support/home';
 import { expect, test } from '../../support/fixtures';
@@ -227,17 +228,17 @@ test('a general error fits a small screen with large text', async ({ page }) => 
   await page.goto(paths.login);
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   await submitLogin(page, newEmail('large'), 'wrong-password-000');
-  const toast = page.getByTestId('toast');
-  await expect(toast).toContainText(texts.errors.INTERNAL_ERROR);
-  await expect(button(page, texts.common.closeNotice)).toBeInViewport({ ratio: 1 });
-  const box = (await toast.boundingBox())!;
+  const shown = toast(page);
+  await expect(shown).toContainText(texts.errors.INTERNAL_ERROR);
+  await expect(closeToast(page)).toBeInViewport({ ratio: 1 });
+  const box = (await shown.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
   // Whatever does not fit is reached by scrolling the toast, not cut
-  expect(await toast.evaluate((element) => getComputedStyle(element).overflowY)).toBe('auto');
+  expect(await shown.evaluate((element) => getComputedStyle(element).overflowY)).toBe('auto');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await button(page, texts.common.closeNotice).click();
-  await expect(toast).toHaveCount(0);
+  await closeToast(page).click();
+  await expect(shown).toHaveCount(0);
 });
 
 test('the arrow and page keys scroll from the start, before any click', async ({ page }) => {
@@ -253,8 +254,8 @@ test('after closing the toast with the mouse the keys keep scrolling the page', 
   await page.route('**/api/auth/login', (route) => route.fulfill({ status: 500, json: {} }));
   await page.goto(paths.login);
   await submitLogin(page, newEmail('click'), 'wrong-password-000');
-  await button(page, texts.common.closeNotice).click();
-  await expect(page.getByTestId('toast')).toBeHidden();
+  await closeToast(page).click();
+  await expect(toast(page)).toBeHidden();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.keyboard.press('PageDown');
   await expect.poll(() => scrollTop(page)).toBeGreaterThan(0);
@@ -282,7 +283,7 @@ test('the home page with very large text has no horizontal scroll at 320 px', as
 });
 
 async function expectNoHorizontalScroll(page: Page, name: string) {
-  const size = await scroller(page).evaluate((element) => ({ content: element.scrollWidth, visible: element.clientWidth }));
+  const size = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, visible: document.documentElement.clientWidth }));
   expect.soft(size.content, name).toBeLessThanOrEqual(size.visible);
 }
 

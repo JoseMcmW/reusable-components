@@ -1,4 +1,4 @@
-import { emailField, googleButton, heading, submitLogin } from '../../support/app';
+import { emailField, googleButton, heading, submitLogin, toast } from '../../support/app';
 import { BASE, expect, test } from '../../support/fixtures';
 import { paths, texts } from '../../support/texts';
 
@@ -28,7 +28,7 @@ test('?error= codes are shown as messages, never as codes, and clear on a new at
   }
   await page.goto('/login?error=google_failed');
   await submitLogin(page, 'nobody@e2e.test', 'wrong-password-000');
-  await expect(page.getByTestId('toast')).toHaveText(texts.errors.INVALID_CREDENTIALS);
+  await expect(toast(page)).toHaveText(texts.errors.INVALID_CREDENTIALS);
   await expect(page.getByText(texts.google.errors.google_failed)).toHaveCount(0);
 });
 

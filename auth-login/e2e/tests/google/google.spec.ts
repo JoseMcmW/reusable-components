@@ -10,6 +10,7 @@ import {
   register,
   submitLogin,
   submitVerification,
+  toast,
 } from '../../support/app';
 import { BASE, expect, newPage, test } from '../../support/fixtures';
 import { emailLink, subjects } from '../../support/mail';
@@ -153,7 +154,7 @@ test('an unverified account is taken over: password and pending link stop workin
 
   await attacker.goto('/login');
   await submitLogin(attacker, email, PASSWORD);
-  await expect(attacker.getByTestId('toast')).toHaveText(texts.errors.INVALID_CREDENTIALS);
+  await expect(toast(attacker)).toHaveText(texts.errors.INVALID_CREDENTIALS);
   await submitVerification(attacker, pending);
   await expect(attacker.getByText(texts.verification.invalidLink)).toBeVisible();
 });

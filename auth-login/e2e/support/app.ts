@@ -24,6 +24,10 @@ export const googleButton = (page: Page) => link(page, texts.google.button);
 export const scrollTop = (page: Page) => page.evaluate(() => document.documentElement.scrollTop);
 export const scrollToEnd = (page: Page) => page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 
+/** The toast that shows. One that was just replaced stays behind it for as long as Sonner takes to remove it. */
+export const toast = (page: Page) => page.locator('[data-testid="toast"][data-front="true"]');
+export const closeToast = (page: Page) => toast(page).getByRole('button', { name: texts.common.closeNotice, exact: true });
+
 /** Colors transition when the theme or the hover state changes: wait a frame so they started, then until they end. */
 export async function settled(page: Page) {
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
