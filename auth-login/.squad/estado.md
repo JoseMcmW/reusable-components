@@ -5,7 +5,7 @@ Para continuar este proyecto en otra sesión: `/dev-squad retomar`.
 - Proyecto: componente reusable `auth-login`
 - Fase actual: terminado, en mantenimiento. Última versión: 0.11.0 (2026-12-29)
 - Último avance: ronda 3: plantilla común de correos (0.10.0, JOS-164), E2E de CSP sobre la imagen de producción (JOS-165) y cambio de correo con límite por usuario (0.11.0, JOS-166). Correr la E2E en paralelo quedó analizado y sin implementar (RC-064)
-- Próximo paso: comparar las pantallas de acceso con mis-finanzas cuando termine su JOS-158, y que Jose elija qué diseño manda (JOS-161). La baja de cuenta (RC-059) no está aprobada. El resto de las mejoras abiertas está en el personal brain (`reusable-components-improvements`)
+- Próximo paso: ninguno en curso. En el diseño de acceso manda el del componente (JOS-161); mis-finanzas lo adopta en su repo. La baja de cuenta (RC-059) y la E2E en paralelo (RC-064) se rechazaron. Las mejoras abiertas están en el personal brain (`reusable-components-improvements`)
 - Esperando del usuario: nada
 - Vía de GitHub: `gh` (cuenta JoseMcmW)
 - Identidades de Reviewer y QA: comentarios en el PR; Jose decidió no crear las GitHub Apps por ahora
