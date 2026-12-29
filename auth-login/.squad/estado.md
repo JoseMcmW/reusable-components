@@ -1,15 +1,43 @@
 # Estado
+Para continuar este proyecto en otra sesión: `/dev-squad retomar`.
+
+- Versión de la skill: 5
 - Proyecto: componente reusable `auth-login`
-- Versión de la skill: 3
-- Fase actual: terminado. Versión 0.6.0 (2026-12-28, PR #37, tag `auth-login-v0.6.0`): la imagen web envía `Content-Security-Policy` (aprobada por Jose). Reviewer y QA aprobaron f1e1ab9; E2E 70/70 (app 57, google 13) sobre 61f2bd1, antes de mover el servidor a `frontend/server.mjs`. Sin probar el login real con Google contra esa imagen. Anteriores: 0.5.0 (2026-12-28, PR #36, tag `auth-login-v0.5.0`): el aviso de error ocupa una franja propia y la página se desplaza en `#app-scroll`; foco entre pantallas, Google sin saltos y tema entre pestañas. El Reviewer aprobó b684b1b; QA, 441388d, y el Orquestador verificó el resto en tres navegadores. E2E 70/70. Soporte: desde 320 px de ancho y letra hasta 200 %. Sin probar Safari, móviles ni lector de pantalla reales. Anteriores: 0.4.5 (2026-12-28, PR #34, tag `auth-login-v0.4.5`): el control con foco de teclado se desplaza fuera del aviso y con letra muy grande el aviso ocupa menos. Reviewer y QA aprobaron cff985d; E2E 64/64 (app 51, google 13). Sin probar Safari, móviles ni lector de pantalla reales. Anteriores: 0.4.4 (2026-12-27, PR #32, tag `auth-login-v0.4.4`): el aviso no deja controles fuera de alcance, cualquier intento nuevo quita el anterior y un campo editado en vuelo no se marca. QA aprobó 3b3c06c (último punto); el Reviewer aprobó 60041fa, no el último commit (merge decidido así). E2E 61/61 (app 48, google 13). Sin probar IME real, lector de pantalla ni Safari. Anteriores: 0.4.3 (2026-12-27, PR #30, tag `auth-login-v0.4.3`): lo editado mientras la respuesta está en camino no se marca como rechazado, y Escape respeta la composición de texto. Reviewer y QA aprobaron ea4a619; E2E 43/43 (app 30, google 13). Sin probar IME real, lector de pantalla ni Safari. Anteriores: 0.4.2 (2026-12-27, PR #28, tag `auth-login-v0.4.2`): `docker compose up` con `node_modules` en la máquina, login editado en vuelo y Escape en el toast. Reviewer y QA aprobaron 632d39d; E2E 43/43 (app 30, google 13). Sin probar lector de pantalla ni Safari en equipos de Apple. Anteriores: 0.4.1 (2026-12-27, PR #26, tag `auth-login-v0.4.1`): deuda de las pantallas de acceso. Reviewer y QA aprobaron 518f4f6; después solo cambió una frase del changelog (6c8179f). E2E 42/42 antes de las correcciones de la revisión; después, `ui.spec.ts` 12/12. Pantallas revisadas en Chromium, Firefox y WebKit antes de esas correcciones; sin probar lector de pantalla, Safari en equipos de Apple ni dispositivos reales. Anteriores: 0.4.0 (2026-12-27, PR #24, tag `auth-login-v0.4.0`): rediseño de las pantallas de acceso y errores en cada campo; la 0.3.2 (PR #23, cerrado) no se publicó y va incluida. Se mergeó por decisión de Jose con Reviewer aprobado y E2E 42/42 sobre 60ff290; el QA aprobó el commit anterior (969d453) y no se repitió. Anteriores: 0.3.1 (2026-12-17, JOS-105, tag `auth-login-v0.3.1`); anteriores: 0.3.0 (JOS-104, PR #20, `auth-login-v0.3.0`), 0.2.0 (`auth-login-v0.2.0`) y 0.1.0 (`auth-login-v0.1.0`). La 0.3.0 se mergeó por decisión de Jose con 41/42 E2E en la última corrida completa: `session.spec.ts:87` falló por `ENOMEM` del host y había pasado en la corrida anterior
-- Mejoras: desde el 2026-12-17 se registran en el personal brain (`reusable-components-improvements`); este repo ya no tiene `.squad/mejoras.md`. Las de la skill, en `dev-squad-improvements`
-- Aprobaciones de PR: por comentario; Jose decidió no crear las GitHub Apps por ahora
-- PR de documentación: Jose informó que actualizó la skill para abaratarlos (sin verificar)
-- Limpieza: el 2026-12-05, con aprobación de Jose, se borraron `qa-e2e-JOS-8`, `qa-e2e-JOS-9` y los volúmenes, imágenes y red de Docker `auth-login-jos6*` y `qa6core-net`
-- Skill: el 2026-12-05, con aprobación de Jose, se agregó a `flujo-pr.md` la vía "PR de registros" (sin subagentes, `DOCS: CHECKED <sha>`); primer uso con JOS-12
-- Catálogo: `ubicaciones.md` de la skill ya apunta a `CATALOG.md` (verificado el 2026-12-05)
-- 0.2.0 publicada el 2026-12-07 (tag `auth-login-v0.2.0`, d3cd374; PR #9 y ajustes menores en PR #10, 2f796e6, que el tag no incluye; Reviewer y QA aprobaron por comentario): páginas con sesión y E2E con un solo punto de ajuste, tema claro/oscuro, textos centralizados, marca en `brand.ts`, `scripts/rename.mjs` y `docs/new-app.md`. Verificado: lint, typecheck, pruebas, build y E2E (app 27, google 13), y una copia renombrada con otro inicio. Sin verificar: integración con la app real de finanzas
-- Pendiente sin probar: Google con credenciales reales (las carga Jose en `.env`), SMTP real, HTTPS en producción
-- Documentos: JOS-11 (PR #7) mergeado; JOS-12 actualiza este archivo desde una rama `docs/`
-- Equipo y proyecto de Linear: JOS, proyecto P-JOS-1 "auth-login". Estados `In QA` y `Ready to Merge` creados por Jose (verificado el 2026-12-05): usarlos en lugar de las etiquetas
+- Fase actual: terminado, en mantenimiento. Última versión: 0.7.0 (2026-12-28)
+- Último avance: revisión completa del repositorio y sus arreglos, en las versiones 0.6.1 (limpieza y dependencias) y 0.7.0 (producción, avisos y servidor web)
+- Próximo paso: ninguno comprometido. Las mejoras abiertas están en el personal brain (`reusable-components-improvements`)
+- Esperando del usuario: nada
 - Vía de GitHub: `gh` (cuenta JoseMcmW)
+- Identidades de Reviewer y QA: comentarios en el PR; Jose decidió no crear las GitHub Apps por ahora
+- CI: sin GitHub Actions desde el 2026-12-17, por falta de crédito. Los pasos del workflow se corren en local y se informan en el PR como `CI-LOCAL`. La E2E completa tarda entre 13 y 18 minutos en el equipo de Jose
+- GitHub: desde el 2026-12-28, `main` solo cambia por PR (sin borrado ni push forzado) y las alertas de Dependabot están encendidas
+- Tareas: ver `config.md`
+
+## Sin probar
+- Google con credenciales reales (las carga Jose en `.env`), también contra la imagen web con sus cabeceras.
+- SMTP real y HTTPS en producción.
+- Safari, dispositivos móviles reales, lector de pantalla e IME.
+- La integración de la 0.2.0 en la app de finanzas no se verificó desde este repositorio.
+
+## Versiones
+El detalle de cada una está en `../CHANGELOG.md` y sus decisiones, en `decisiones.md`.
+
+| Versión | Fecha | PR | Verificación |
+|---|---|---|---|
+| 0.7.0 | 2026-12-28 | #40 | Reviewer sobre 4d5dc1e y QA sobre 3c0ee3d; entre los dos solo cambiaron el README, el changelog y un test. E2E 69/70 sobre 8106d66: el que falló medía la pantalla antes de que cargara; corregido, pasó sobre 3c0ee3d |
+| 0.6.1 | 2026-12-28 | #39 | Reviewer sobre 010ff04 y QA sobre 4315bdb; después solo cambió el changelog. E2E 70/70 sobre 4315bdb |
+| 0.6.0 | 2026-12-28 | #37 | Reviewer y QA sobre f1e1ab9. E2E 70/70 sobre 61f2bd1, antes de mover el servidor a `frontend/server.mjs` |
+| 0.5.0 | 2026-12-28 | #36 | Reviewer sobre b684b1b y QA sobre 441388d; el Orquestador verificó el resto en tres navegadores. E2E 70/70 |
+| 0.4.5 | 2026-12-28 | #34 | Reviewer y QA sobre cff985d. E2E 64/64 |
+| 0.4.4 | 2026-12-27 | #32 | QA sobre 3b3c06c (último punto) y Reviewer sobre 60041fa, no el último commit: se mergeó así por decisión. E2E 61/61 |
+| 0.4.3 | 2026-12-27 | #30 | Reviewer y QA sobre ea4a619. E2E 43/43 |
+| 0.4.2 | 2026-12-27 | #28 | Reviewer y QA sobre 632d39d. E2E 43/43 |
+| 0.4.1 | 2026-12-27 | #26 | Reviewer y QA sobre 518f4f6; después solo cambió el changelog. E2E 42/42 antes de las correcciones y `ui.spec.ts` 12/12 después |
+| 0.4.0 | 2026-12-27 | #24 | Mergeada por decisión de Jose: Reviewer y E2E 42/42 sobre 60ff290, QA sobre el commit anterior. Incluye la 0.3.2 (#23, cerrado), que no se publicó |
+| 0.3.1 | 2026-12-17 | #21 | JOS-105 |
+| 0.3.0 | 2026-12-17 | #20 | JOS-104. Mergeada por decisión de Jose con E2E 41/42: `session.spec.ts:87` falló por falta de memoria del equipo |
+| 0.2.0 | 2026-12-07 | #9 | Reviewer y QA. E2E 40/40. El PR #10 tiene ajustes que el tag no incluye |
+| 0.1.0 | 2026-12-05 | #6 | JOS-10. Primera versión |
+
+## Mejoras pendientes
+Ninguna sin volcar.

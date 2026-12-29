@@ -1,9 +1,9 @@
-# Contrato (versión 3) — `auth-login` v0.1.0
+# Contrato (versión 3) — `auth-login`
 
 Estado: aprobado. Solo el Arquitecto modifica este documento.
 Cambio v2 (2026-12-04, aprobado por Jose): verificar el email exige la contraseña (cierra el pre-registro por un tercero) y el seed de admin redefine la contraseña al promover.
 Cambio v3 (2026-12-04, aprobado por Jose): la vinculación automática de Google a una cuenta verificada exige que Google sea autoritativo para el email, y el rate limit de los endpoints de Google redirige al login.
-Catálogo revisado: `CATALOG.md` no tiene componentes publicados; no hay componentes para reutilizar.
+Lo que cambió desde entonces sin alterar las rutas ni los esquemas de entrada está en `../CHANGELOG.md` y en `decisiones.md`.
 
 ## Stack
 
@@ -12,10 +12,10 @@ Versiones consultadas en el registro de npm, Docker Hub y nodejs.org el 2026-12-
 | Pieza | Versión | Verificado | Nota |
 |---|---|---|---|
 | Node.js | 26.14.0 (LTS "Lithium") | Sí | `.nvmrc` + `engines: ">=26.14 <27"`. Prisma 7 y zod-openapi exigen Node >= 22 |
-| npm (workspaces) | el que trae Node 26 | No | Un solo lockfile en `auth-login/` |
+| npm (workspaces) | 11, el que trae Node 26 | Sí | Un solo lockfile en `auth-login/` |
 | TypeScript | 6.0.x (`strict`) | Sí | **No 7.x**: `@nestjs/swagger` 12 declara `typescript ^5.5 \|\| ^6` |
 | NestJS (`common`, `core`, `platform-express`, `testing`) | 12.6.x | Sí | Paquetes ESM puros (`"type": "module"`). El backend también es ESM (NodeNext, imports con `.js`) |
-| `@nestjs/cli` / `@nestjs/schematics` | 12.0.x | Sí | |
+| `@nestjs/cli` / `@nestjs/schematics` | 12.1.x / 12.0.x | Sí | |
 | `@nestjs/config` | 12.1.x | Sí | Config validada con Zod al arrancar |
 | `@nestjs/swagger` | 12.1.x | Sí | Solo en desarrollo, en `/api/docs` |
 | `@nestjs/throttler` | 6.8.x | Sí | Peer `@nestjs/core ^12` |
@@ -30,26 +30,26 @@ Versiones consultadas en el registro de npm, Docker Hub y nodejs.org el 2026-12-
 | React | 19.3.x | Sí | |
 | Vite / `@vitejs/plugin-react` | 8.4.x / 6.3.x | Sí | Proxy `/api` → backend en desarrollo |
 | Tailwind CSS / `@tailwindcss/vite` | 4.3.x | Sí | |
-| shadcn/ui (CLI `shadcn`) | 4.24.x | Versión sí; compatibilidad con Vite 8 + Tailwind 4.3 **no verificada** | |
-| React Router | 8.5.x | Versión sí; API de v8 **no verificada** (se asume `createBrowserRouter` + `<Outlet />`) | |
+| shadcn/ui (CLI `shadcn`) | 4.24.x | Sí | Solo para generar componentes: no es una dependencia |
+| React Router | 8.5.x | Sí | `createBrowserRouter` + `<Outlet />` |
 | TanStack Query | 5.108.x | Sí | Estado del servidor (`me`) |
-| React Hook Form / `@hookform/resolvers` | 7.92.x / 7.0.x | Versión sí; soporte de Zod 4 en resolvers 7 **no verificado** | |
+| React Hook Form / `@hookform/resolvers` | 7.92.x / 7.0.x | Sí | `zodResolver` con los esquemas de Zod 4 del contrato |
 | axios | 1.22.x | Sí | Cliente HTTP con interceptor CSRF |
 | Zustand | 5.1.x | — | **No se usa**: no hay estado de cliente que lo justifique |
 | Tests backend | Vitest 5.1.x + Supertest 7.3.x | Sí | Nest 12 genera proyectos con Vitest (docs oficiales). Se aparta del estándar (Jest): ver decisiones |
 | Tests frontend | Vitest 5.1.x + Testing Library + MSW 3.0.x | Versiones sí | |
 | E2E | `@playwright/test` 1.65.x | Sí | |
-| Lint | ESLint (flat config) + `dependency-cruiser` (backend) + reglas de imports (frontend) | **No verificado** | Versiones a fijar en T1 |
+| Lint | ESLint (flat config) + `dependency-cruiser` (backend) + reglas de imports (frontend) | Sí | ESLint 10.16.x, `dependency-cruiser` 18.9.x |
 
 ### Integración Zod + Swagger (verificado en documentación oficial)
 - **Validación:** Nest 12 trae `StandardSchemaValidationPipe` (en `@nestjs/common`) y la opción `schema` en `@Body()`, `@Query()` y `@Param()`. Se registra global: `app.useGlobalPipes(new StandardSchemaValidationPipe({ exceptionFactory }))`. Solo valida parámetros que declaran `schema`. Fuente: docs.nestjs.com/techniques/validation.
 - **Swagger:** `@nestjs/swagger` 12 agrega la opción de documento `standardSchemaConverter`; para Zod el ejemplo oficial usa `createSchema` de `zod-openapi` filtrando por `schema['~standard'].vendor === 'zod'`. Aplica a bodies, queries y params. Fuente: release notes de `@nestjs/swagger` 12.0.0.
 - **No usar `nestjs-zod`**: su versión 5.6.0 declara peers `@nestjs/common ^10 || ^11` y `@nestjs/swagger` hasta `^11`; es incompatible con Nest 12.
-- **No verificado:** cómo documentar **respuestas** con esquemas Zod. Propuesta: `@ApiResponse({ schema })` con el resultado de `createSchema(...)` mediante un helper `zodResponse(schema)` en `backend/src/common/openapi/`. Se valida en la prueba mínima de T2.
-- **No verificado:** consumir el paquete `contract` (ESM compilado) desde Nest ESM y desde Vite sin fricción. Se valida en la prueba mínima de T2.
+- **Respuestas:** `@nestjs/swagger` no toma esquemas Zod para las respuestas. El helper `zodResponse(schema)` (`backend/src/common/openapi/zod-openapi.ts`) usa `createSchema(...)` dentro de `@ApiResponse`; `backend/test/openapi.e2e-spec.ts` lo comprueba.
+- **Paquete `contract`:** Nest y Vite lo importan compilado (ESM); por eso se construye antes que el resto (`npm run build -w contract`).
 
 ### Nivel de arquitectura
-**Estándar** (`http`, `application`, `data`) para todos los módulos: reglas acotadas y bien definidas en el PRD. Integraciones externas (correo, Google) detrás de interfaces. Límites verificados con `dependency-cruiser` en CI.
+**Estándar** (`http`, `application`, `data`) para todos los módulos: reglas acotadas y bien definidas en el PRD. Integraciones externas (correo, Google) detrás de interfaces. Límites verificados con `dependency-cruiser` en `npm run lint`.
 
 ## Modelo de datos
 
@@ -257,13 +257,13 @@ El frontend llama siempre a rutas relativas `/api/...` (mismo origen): en desarr
 ```
 reusable-components/                   (repo público JoseMcmW/reusable-components)
 ├── .gitignore, .gitattributes         devops
-├── CATALOG.md                         devops (T6)
+├── CATALOG.md                         devops
 ├── .github/workflows/auth-login.yml   devops — corre solo si cambia auth-login/**
 └── auth-login/
     ├── .squad/                        arquitecto / orquestador
     ├── package.json, package-lock.json, .nvmrc, .env.example   devops (workspaces: contract, backend, frontend, e2e)
     ├── compose.yaml                   devops
-    ├── README.md, CHANGELOG.md        devops (T6); cada rol aporta su sección
+    ├── README.md, CHANGELOG.md        devops; cada rol aporta su sección
     ├── contract/                      backend (cambios de esquemas requieren aprobación del arquitecto)
     │   └── src/ auth.ts, user.ts, errors.ts, common.ts, index.ts
     ├── backend/                       backend (Dockerfile: devops)
