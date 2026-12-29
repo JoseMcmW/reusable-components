@@ -45,7 +45,7 @@ Versiones consultadas en el registro de npm, Docker Hub y nodejs.org el 2026-12-
 - **Validación:** Nest 12 trae `StandardSchemaValidationPipe` (en `@nestjs/common`) y la opción `schema` en `@Body()`, `@Query()` y `@Param()`. Se registra global: `app.useGlobalPipes(new StandardSchemaValidationPipe({ exceptionFactory }))`. Solo valida parámetros que declaran `schema`. Fuente: docs.nestjs.com/techniques/validation.
 - **Swagger:** `@nestjs/swagger` 12 agrega la opción de documento `standardSchemaConverter`; para Zod el ejemplo oficial usa `createSchema` de `zod-openapi` filtrando por `schema['~standard'].vendor === 'zod'`. Aplica a bodies, queries y params. Fuente: release notes de `@nestjs/swagger` 12.0.0.
 - **No usar `nestjs-zod`**: su versión 5.6.0 declara peers `@nestjs/common ^10 || ^11` y `@nestjs/swagger` hasta `^11`; es incompatible con Nest 12.
-- **Respuestas:** `@nestjs/swagger` no toma esquemas Zod para las respuestas. El helper `zodResponse(schema)` (`backend/src/common/openapi/zod-openapi.ts`) usa `createSchema(...)` dentro de `@ApiResponse`; `test/openapi.e2e-spec.ts` lo comprueba.
+- **Respuestas:** `@nestjs/swagger` no toma esquemas Zod para las respuestas. El helper `zodResponse(schema)` (`backend/src/common/openapi/zod-openapi.ts`) usa `createSchema(...)` dentro de `@ApiResponse`; `backend/test/openapi.e2e-spec.ts` lo comprueba.
 - **Paquete `contract`:** Nest y Vite lo importan compilado (ESM); por eso se construye antes que el resto (`npm run build -w contract`).
 
 ### Nivel de arquitectura
