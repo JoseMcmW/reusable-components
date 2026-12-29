@@ -2,11 +2,13 @@ import {
   authConfigSchema,
   publicUserSchema,
   type AuthConfig,
+  type ChangeEmailInput,
   type EmailOnlyInput,
   type LoginInput,
   type PublicUser,
   type RegisterInput,
   type ResetPasswordInput,
+  type ConfirmEmailChangeInput,
   type VerifyEmailInput,
 } from '@auth-login/contract';
 import { isApiError } from '@/shared/lib/api-error';
@@ -56,6 +58,16 @@ export async function resendVerification(input: EmailOnlyInput): Promise<void> {
 
 export async function forgotPassword(input: EmailOnlyInput): Promise<void> {
   await http.post('/auth/password/forgot', input);
+}
+
+/** Signed in: sends a confirmation link to the new address. The answer is the same for any address. */
+export async function changeEmail(input: ChangeEmailInput): Promise<void> {
+  await http.post('/auth/email/change', input);
+}
+
+/** The link and the password are the proof: the session of the browser, if it is the account's, stays open. */
+export async function confirmEmailChange(input: ConfirmEmailChangeInput): Promise<void> {
+  await http.post('/auth/email/change/confirm', input);
 }
 
 export async function resetPassword(input: ResetPasswordInput): Promise<void> {

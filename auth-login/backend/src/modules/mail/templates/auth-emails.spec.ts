@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   alreadyRegisteredEmail,
+  emailChangedEmail,
+  emailChangeEmail,
   googleClaimedEmail,
   googleLinkedEmail,
   passwordChangedEmail,
@@ -24,6 +26,8 @@ describe('account emails', () => {
     ['password changed', passwordChangedEmail(url), mailTexts.passwordChanged],
     ['Google linked', googleLinkedEmail(url), mailTexts.googleLinked],
     ['Google claimed', googleClaimedEmail(url), mailTexts.googleClaimed],
+    ['email change', emailChangeEmail(url), mailTexts.emailChange],
+    ['email changed', emailChangedEmail('new@app.test', url), mailTexts.emailChanged],
   ])('%s: shares the layout, with a plain text version and nothing remote', (_name, email, texts) => {
     expect(email.subject).toBe(texts.subject);
     const shown = decode(email.html);
@@ -44,6 +48,13 @@ describe('account emails', () => {
 
     expect(email.html).toContain(`href="${recoveryUrl}"`);
     expect(email.text).toContain(`${mailTexts.alreadyRegistered.recovery}: ${recoveryUrl}\n`);
+  });
+
+  it('tells the previous address which one replaced it', () => {
+    const email = emailChangedEmail('new@app.test', url);
+
+    expect(email.text).toContain(mailTexts.emailChanged.intro('new@app.test'));
+    expect(decode(email.html)).toContain('new@app.test');
   });
 
   it('escapes everything it puts in the HTML', () => {

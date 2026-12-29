@@ -1,10 +1,10 @@
-# auth-login 0.10.0
+# auth-login 0.11.0
 
 Login listo para copiar a una app nueva, para no volver a planificarlo ni programarlo:
 
 - Registro con email y contraseña, verificación de email y reenvío.
 - Login, logout y sesión en el servidor (cookie), protección CSRF y límite de intentos.
-- Recuperación de contraseña.
+- Recuperación de contraseña y cambio de email (con la contraseña, al pedirlo y al confirmarlo, y un enlace a la dirección nueva).
 - Login con Google (OpenID Connect, código + PKCE). **Probado solo contra dobles y un proveedor falso: nunca con credenciales reales.**
 - Roles `user` y `admin`, con guard en el backend, ruta protegida en el frontend y seed del primer admin.
 - Interfaz completa (tema claro y oscuro, textos en español centralizados) y un modo para desarrollarla sin backend.
@@ -176,7 +176,7 @@ Necesitan Docker y cualquier Node reciente en el host (el script no instala nada
 node e2e/run.mjs           # o npm run test:e2e
 node e2e/run.mjs --keep    # deja el entorno levantado para investigar un fallo
 npm run test:e2e -- ui.spec.ts            # solo ese archivo
-npm run test:e2e -- session.spec.ts:87    # solo el test de esa línea
+npm run test:e2e -- session.spec.ts:88    # solo el test de esa línea
 ```
 
 Mientras queden tareas, para revalidar lo que falló alcanza con filtrar. Antes de abrir el PR, corré la suite completa.
@@ -204,6 +204,7 @@ Una sola plantilla, `.env.example`. El backend valida al arrancar y termina con 
 | `SESSION_IDLE_DAYS` | `7` | no | Vencimiento por inactividad |
 | `EMAIL_VERIFICATION_TTL_HOURS` | `24` | no | Vida del enlace de verificación |
 | `PASSWORD_RESET_TTL_MINUTES` | `30` | no | Vida del enlace de recuperación |
+| `EMAIL_CHANGE_TTL_MINUTES` | `60` | no | Vida del enlace de cambio de email |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | `localhost`, `1025`, `false` | sí | Servidor de correo |
 | `SMTP_USER`, `SMTP_PASS` | vacío | no | Credenciales SMTP |
 | `MAIL_FROM` | `App <no-reply@example.com>` | sí | Remitente |
@@ -225,7 +226,7 @@ docker compose exec api npm run seed:admin -w backend
 docker compose exec -e ADMIN_EMAIL=otra@example.com -e ADMIN_PASSWORD=<contraseña> api npm run seed:admin -w backend
 ```
 
-Requiere las migraciones aplicadas. La contraseña cumple la misma política que el registro (12 a 128 caracteres). En producción no se acepta la de `.env.example`.
+Requiere las migraciones aplicadas. Si ese admin cambia su email y volvés a correr el seed con el `ADMIN_EMAIL` anterior, se crea **otro** admin: actualizá la variable. La contraseña cumple la misma política que el registro (12 a 128 caracteres). En producción no se acepta la de `.env.example`.
 
 - Si el usuario no existe, lo crea verificado y con rol `admin`.
 - Si existe y no es admin o no está verificado, lo promueve y **redefine su contraseña**, lo marca verificado y borra sus sesiones y enlaces pendientes.
@@ -271,9 +272,9 @@ En local, Mailpit recibe todo y no envía nada afuera. En producción, apuntá a
 - `SMTP_SECURE=true` para TLS implícito (habitualmente el puerto 465).
 - `SMTP_SECURE=false` para puertos con STARTTLS (habitualmente 587). Si hay `SMTP_USER`, STARTTLS es obligatorio: las credenciales no viajan en claro. Sin usuario, el cifrado es solo oportunista.
 - `MAIL_FROM` con un dominio verificado en el proveedor; configurá SPF, DKIM y DMARC.
-- `APP_URL` debe ser la URL pública real: con ella se arman los enlaces (`/verify-email?token=…`, `/reset-password?token=…`).
+- `APP_URL` debe ser la URL pública real: con ella se arman los enlaces (`/verify-email?token=…`, `/reset-password?token=…`, `/confirm-email-change?token=…`).
 
-Además de los enlaces de verificación y recuperación, se avisa a la persona cuando cambia su contraseña y cuando se vincula Google a su cuenta. La promoción con `seed:admin`, que también redefine la contraseña, no avisa: la hace quien opera la app.
+Además de los enlaces de verificación y recuperación, se avisa a la persona cuando cambia su contraseña, cuando cambia su email (a la dirección anterior) y cuando se vincula Google a su cuenta. La promoción con `seed:admin`, que también redefine la contraseña, no avisa: la hace quien opera la app.
 
 El envío se hace después de responder, en una cola en memoria, sin reintentos: si falla queda solo un error en el log (sin la dirección) y la persona tiene que volver a pedir el correo. El envío real con un proveedor no está probado.
 
@@ -300,7 +301,7 @@ El envío se hace después de responder, en una cola en memoria, sin reintentos:
 | Política de contraseña | `contract/src/common.ts` |
 | Roles | `contract/src/`, `backend/prisma/schema.prisma` (con migración) y `RequireRole` |
 
-Si cambiás las rutas `/verify-email` o `/reset-password`, cambialas también en `backend/src/modules/mail/application/auth-mailer.ts`.
+Si cambiás las rutas `/verify-email`, `/reset-password` o `/confirm-email-change`, cambialas también en `backend/src/modules/mail/application/auth-mailer.ts`.
 
 ### Imagen del panel
 
@@ -321,7 +322,8 @@ Límites actuales:
 | Login | 5 por minuto por IP + email y 20 cada 15 min por IP |
 | Registro | 5 por hora por IP |
 | Reenvío de verificación y "olvidé mi contraseña" | 3 por hora por IP + email y 10 por hora por IP |
-| Verificar email y restablecer contraseña | 10 cada 15 min por IP |
+| Verificar email, restablecer contraseña y confirmar el cambio de email | 10 cada 15 min por IP |
+| Pedir el cambio de email | 5 cada 15 min por IP y 5 cada 15 min por usuario |
 | Endpoints de Google | 20 cada 15 min por IP (al superarlo redirigen al login) |
 
 ## Integrarlo en una app nueva
@@ -494,7 +496,7 @@ El lint del componente (`eslint.config.js`, `.dependency-cruiser.cjs` y sus depe
 |---|---|
 | `backend/prisma.config.ts` | Usá el del componente (lee `.env` de la raíz y define esquema, migraciones y `DATABASE_URL`) y sumá lo tuyo |
 | `backend/tsconfig.json`, `tsconfig.build.json`, `nest-cli.json` | Usá los del componente y volvé a sumar tus opciones. Hacen falta ESM (`nodenext`), `experimentalDecorators`, `emitDecoratorMetadata`, `isolatedModules`, y que el build deje `dist/main.js` y `dist/cli/` |
-| `backend/src/app.module.ts` | Sumá los `imports` y los cuatro guards globales, **en ese orden** (CSRF, límite de intentos, sesión, roles), y dejá tus módulos |
+| `backend/src/app.module.ts` | Sumá los `imports` y los cuatro guards globales, **en ese orden** (CSRF, sesión, límite de intentos, roles), y dejá tus módulos |
 | `backend/src/main.ts` | `import 'reflect-metadata'`, `NestFactory.create<NestExpressApplication>`, `configureApp(app)`, hooks de apagado y puerto desde `ConfigService`. Los tests importan `AppModule` desde `src/app.module.ts` y `configureApp` desde `src/app.setup.ts` |
 | `backend/prisma/schema.prisma` | Usá el `generator` y el `datasource` del componente (el código importa `src/generated/prisma/`; ajustá tus imports) y sumá sus enums y modelos a los tuyos |
 | `frontend/tsconfig.json` | Usá el del componente (alias `@`, tipos de Vite) y volvé a sumar tus opciones |
@@ -563,7 +565,7 @@ docker build -f frontend/Dockerfile --target prod --build-context workspace=. -t
   docker run --rm --env-file prod.env auth-api-build npm run db:migrate -w backend
   ```
 - **API**: `docker run --env-file prod.env -p 3000:3000 auth-api`. `GET /api/health` responde 200, o 503 si la base de datos no contesta. Las dos imágenes traen su `HEALTHCHECK`.
-- **Registro de actividad**: la API escribe en su salida una línea `AuthEvents` por cada acceso correcto o fallido (con contraseña o con Google), email verificado, contraseña cambiada y cuenta vinculada con Google. Incluye solo el identificador del usuario, sin emails, IP ni tokens. No registra los pedidos que frena el límite de intentos ni lo que hace `seed:admin`. Recuperar la contraseña (`password_changed`) y vincular Google a una cuenta sin verificar (`google_claimed`) también verifican el email, sin otra línea.
+- **Registro de actividad**: la API escribe en su salida una línea `AuthEvents` por cada acceso correcto o fallido (con contraseña o con Google), email verificado, contraseña cambiada, email cambiado y cuenta vinculada con Google. Incluye solo el identificador del usuario, sin emails, IP ni tokens. No registra los pedidos que frena el límite de intentos ni lo que hace `seed:admin`. Recuperar la contraseña (`password_changed`) y vincular Google a una cuenta sin verificar (`google_claimed`) también verifican el email, sin otra línea.
 - **Primer admin**, con `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el entorno:
   ```powershell
   docker run --rm --env-file prod.env -e ADMIN_EMAIL=admin@tu-dominio.com -e ADMIN_PASSWORD=<contraseña> auth-api npm run seed:admin
@@ -601,7 +603,7 @@ Seguridad y operación:
 
 - **Google no está probado con credenciales reales.**
 - **`TRUST_PROXY=true` permite saltear los límites por IP**: la API cree cualquier `X-Forwarded-For` que mande el cliente. Por eso en producción no se acepta: usá el número de saltos (por ejemplo `1`).
-- Todos los límites dependen de la IP (sola o junto al email): no hay un tope global por email. Quien rote direcciones puede seguir disparando registros, reenvíos y recuperaciones.
+- Salvo el cambio de email, que además cuenta por usuario, los límites dependen de la IP (sola o junto al email): no hay un tope global por email. Quien rote direcciones puede seguir disparando registros, reenvíos y recuperaciones.
 - Los contadores del límite están en PostgreSQL (tabla `rate_limits`): se comparten entre instancias y sobreviven a un reinicio. Cada pedido limitado suma una escritura por cada límite del endpoint, y **si la base no puede contarlo, se rechaza** con `500` (en Google, vuelve al login con `google_failed`). Las filas vencidas se barren cada minuto.
 - La cola de tareas posteriores a la respuesta (correos y trabajo asociado) está en memoria y **no tiene tope**; un apagado normal la espera, una caída la pierde.
 - No hay limpieza periódica de sesiones ni de tokens. Las sesiones vencidas de una persona se borran cuando vuelve a entrar: quedan solo las de quien no vuelve. De cada tipo de token queda como mucho uno por persona, aunque ya esté usado o vencido, hasta que pida otro.
@@ -611,7 +613,9 @@ Seguridad y operación:
 Funcionales:
 
 - Si en otra pestaña cambia el usuario o se cierra la sesión, esta pestaña **muestra el usuario anterior** hasta que vuelve a tener el foco pasados 60 segundos desde la última comprobación, o hasta que la API responde 401.
-- Sin segundo factor, passkeys, otros proveedores, panel de administración ni gestión de perfil. Los textos están centralizados, pero hay un solo idioma a la vez (sin selector).
+- Sin segundo factor, passkeys, otros proveedores, panel de administración ni gestión de perfil más allá del cambio de email. Los textos están centralizados, pero hay un solo idioma a la vez (sin selector).
+- Cambiar el email no desvincula Google: quien tenga la cuenta de Google vinculada sigue entrando, aunque sea la del email anterior.
+- El aviso del cambio de email va solo a la dirección anterior y no trae forma de deshacerlo: la recuperación de contraseña pasa a la dirección nueva, así que revertirlo lo hace quien opera la app.
 - La ruta `/admin` y `GET /api/admin/ping` son un ejemplo de rol; la autorización real es la del backend.
 - Las rutas de la API fuera de `/api` responden el 404 por defecto de Express (HTML), no el formato de error JSON.
 

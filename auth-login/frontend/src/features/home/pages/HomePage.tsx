@@ -20,6 +20,9 @@ export function HomePage() {
           {texts.home.adminLink}
         </Link>
       )}
+      <Link className="text-link justify-self-start" to={paths.changeEmail}>
+        {texts.changeEmail.title}
+      </Link>
       <LogoutButton />
     </>
   );

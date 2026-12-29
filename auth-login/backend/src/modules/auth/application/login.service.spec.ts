@@ -40,7 +40,7 @@ describe('LoginService', () => {
       sessionToken: 'session-token',
       user: { id: 'user-1', email: user.email, role: 'user', emailVerified: true, hasPassword: true },
     });
-    expect(create).toHaveBeenCalledWith('user-1', 'stored-hash');
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ id: 'user-1', passwordHash: 'stored-hash' }));
   });
 
   it('records the outcome, with the user only when there is one', async () => {

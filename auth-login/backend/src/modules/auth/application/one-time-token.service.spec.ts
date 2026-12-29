@@ -14,7 +14,10 @@ const pending: AuthTokenRecord = {
   tokenHash: sha256Hex('secret'),
   expiresAt: new Date(Date.now() + 60_000),
   usedAt: null,
+  newEmail: null,
 };
+
+const user = { id: 'user-1', email: 'user@example.com', passwordHash: 'hash' };
 
 function setup(found: AuthTokenRecord | null = pending, consumed = true) {
   const tokens = {
@@ -25,10 +28,14 @@ function setup(found: AuthTokenRecord | null = pending, consumed = true) {
     invalidatePending: vi.fn(),
     delete: vi.fn(),
   };
-  const config: Record<string, number> = { EMAIL_VERIFICATION_TTL_HOURS: 24, PASSWORD_RESET_TTL_MINUTES: 30 };
+  const config: Record<string, number> = {
+    EMAIL_VERIFICATION_TTL_HOURS: 24,
+    PASSWORD_RESET_TTL_MINUTES: 30,
+    EMAIL_CHANGE_TTL_MINUTES: 60,
+  };
   const service = new OneTimeTokenService(
     tokens as unknown as AuthTokenRepository,
-    { lock: vi.fn() } as unknown as UserRepository,
+    { lock: vi.fn().mockResolvedValue({ email: user.email, passwordHash: user.passwordHash }) } as unknown as UserRepository,
     { run: (work: (tx: object) => unknown) => work({}) } as unknown as TransactionRunner,
     { get: (name: string) => config[name] } as unknown as ConfigService<Env, true>,
   );
@@ -39,10 +46,11 @@ describe('OneTimeTokenService', () => {
   it.each([
     ['email_verification' as const, 24 * 3_600_000],
     ['password_reset' as const, 30 * 60_000],
+    ['email_change' as const, 60 * 60_000],
   ])('issues a %s token, replacing the previous ones', async (type, lifetime) => {
     const { service, tokens } = setup();
 
-    const token = await service.issue('user-1', type);
+    const token = (await service.issue(user, type))!;
 
     expect(tokens.deleteAll).toHaveBeenCalledWith('user-1', type, {});
     const [created] = tokens.create.mock.calls[0] as [AuthTokenRecord];
@@ -50,12 +58,24 @@ describe('OneTimeTokenService', () => {
     expect(Math.abs(created.expiresAt.getTime() - Date.now() - lifetime)).toBeLessThan(5000);
   });
 
+  it.each([
+    ['password_reset' as const, { email: 'previous@example.com' }],
+    ['email_change' as const, { email: 'previous@example.com' }],
+    ['email_change' as const, { passwordHash: 'previous-hash' }],
+  ])('issues no %s token when the account read before is stale: %o', async (type, stale) => {
+    const { service, tokens } = setup();
+
+    await expect(service.issue({ ...user, ...stale }, type)).resolves.toBeNull();
+    expect(tokens.deleteAll).not.toHaveBeenCalled();
+    expect(tokens.create).not.toHaveBeenCalled();
+  });
+
   it('applies the effect for the owner of a valid token', async () => {
     const apply = vi.fn();
 
     await expect(setup().service.consume('secret', 'password_reset', apply)).resolves.toBe('user-1');
 
-    expect(apply).toHaveBeenCalledWith('user-1', {});
+    expect(apply).toHaveBeenCalledWith('user-1', {}, pending);
   });
 
   it('tells the owner of a token without using it', async () => {

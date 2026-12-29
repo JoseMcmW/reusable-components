@@ -1,8 +1,9 @@
-# Contrato (versión 3) — `auth-login`
+# Contrato (versión 4) — `auth-login`
 
 Estado: aprobado. Solo el Arquitecto modifica este documento.
 Cambio v2 (2026-12-04, aprobado por Jose): verificar el email exige la contraseña (cierra el pre-registro por un tercero) y el seed de admin redefine la contraseña al promover.
 Cambio v3 (2026-12-04, aprobado por Jose): la vinculación automática de Google a una cuenta verificada exige que Google sea autoritativo para el email, y el rate limit de los endpoints de Google redirige al login.
+Cambio v4 (2026-12-29, aprobado por Jose, RC-058): cambio de correo (`POST /auth/email/change` y `/email/change/confirm`, este último con la contraseña), tipo de token `email_change` y límite de intentos por usuario.
 Lo que cambió desde entonces sin alterar las rutas ni los esquemas de entrada está en `../CHANGELOG.md` y en `decisiones.md`.
 
 ## Stack
@@ -57,7 +58,7 @@ Prisma, PostgreSQL. Tablas en `snake_case` (`@@map`), campos en camelCase en el 
 
 ```prisma
 enum Role { user admin }
-enum AuthTokenType { email_verification password_reset }
+enum AuthTokenType { email_verification password_reset email_change }
 
 model User {
   id              String    @id @db.Uuid
@@ -94,6 +95,7 @@ model AuthToken {                               // tokens de un solo uso
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime      @default(now())
+  newEmail  String?                             // solo `email_change`: la dirección a la que se cambia
   @@index([userId, type])
   @@map("auth_tokens")
 }
@@ -133,7 +135,7 @@ Limpieza: una sesión vencida se borra al intentar usarla y cuando su dueño vue
   | `Max-Age` | `SESSION_TTL_DAYS` (30 por defecto): persiste al cerrar el navegador |
 - Validez: `expiresAt > now` **y** `now - lastSeenAt < SESSION_IDLE_DAYS` (7 por defecto). `lastSeenAt` se actualiza como máximo una vez por hora.
 - Login siempre crea una sesión nueva (evita fijación de sesión). Logout borra la fila y limpia la cookie.
-- Recuperar contraseña y vincular Google sobre una cuenta no verificada borran **todas** las sesiones del usuario.
+- Recuperar contraseña y vincular Google sobre una cuenta no verificada borran **todas** las sesiones del usuario. Confirmar un cambio de email borra las demás: queda la del pedido de confirmación, si es del mismo usuario.
 - `SessionGuard` global: todo endpoint requiere sesión salvo los marcados con `@Public()`. Deja `req.user = { id, email, role }`.
 
 ### CSRF
@@ -144,7 +146,7 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
 - Exentos: métodos seguros (`GET`, `HEAD`, `OPTIONS`); los `GET` nunca cambian estado (el callback de Google se protege con `state`).
 
 ### Límite de intentos
-`@nestjs/throttler`, contadores en PostgreSQL (0.9.0): ventana deslizante, clave guardada como HMAC, compartidos entre instancias. Si no se puede contar, el pedido se rechaza con `500 INTERNAL_ERROR` (los endpoints de Google, que son navegaciones, redirigen con `error=google_failed`). IP real con `TRUST_PROXY`. Respuesta `429 RATE_LIMITED` con `Retry-After`.
+`@nestjs/throttler`, contadores en PostgreSQL (0.9.0): ventana deslizante, clave guardada como HMAC, compartidos entre instancias. Si no se puede contar, el pedido se rechaza con `500 INTERNAL_ERROR` (los endpoints de Google, que son navegaciones, redirigen con `error=google_failed`). IP real con `TRUST_PROXY`. Respuesta `429 RATE_LIMITED` con `Retry-After`. Alcances: por IP, por IP+email y **por usuario** (solo pedidos con sesión, sume la IP que sea). Orden de los guards: CSRF, sesión, límite, roles; así un pedido sin sesión a un endpoint privado responde 401 sin gastar ningún contador.
 
 | Endpoint | Límites |
 |---|---|
@@ -152,16 +154,24 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
 | `POST /auth/register` | 5 / 1 h por IP |
 | `POST /auth/email/resend` | 3 / 1 h por IP+email · 10 / 1 h por IP |
 | `POST /auth/password/forgot` | 3 / 1 h por IP+email · 10 / 1 h por IP |
-| `POST /auth/password/reset`, `POST /auth/email/verify` | 10 / 15 min por IP |
+| `POST /auth/password/reset`, `POST /auth/email/verify`, `POST /auth/email/change/confirm` | 10 / 15 min por IP (cada uno con su contador) |
+| `POST /auth/email/change` | 5 / 15 min por IP · 5 / 15 min por usuario (cuentan también las contraseñas erradas) |
 | `GET /auth/google`, `/auth/google/callback` | 20 / 15 min por IP |
 
-### Tokens de un solo uso (verificación y recuperación)
-- 32 bytes aleatorios base64url; se guarda el SHA-256. Vencen: verificación `EMAIL_VERIFICATION_TTL_HOURS` (24), recuperación `PASSWORD_RESET_TTL_MINUTES` (30).
+### Tokens de un solo uso (verificación, recuperación y cambio de email)
+- 32 bytes aleatorios base64url; se guarda el SHA-256. Vencen: verificación `EMAIL_VERIFICATION_TTL_HOURS` (24), recuperación `PASSWORD_RESET_TTL_MINUTES` (30), cambio de email `EMAIL_CHANGE_TTL_MINUTES` (60).
 - Emitir uno nuevo borra los anteriores del mismo tipo y usuario, usados o no.
 - Consumo atómico: `updateMany where { tokenHash, type, usedAt: null, expiresAt > now } set usedAt = now`; si no afecta 1 fila → `400 INVALID_OR_EXPIRED_TOKEN` (mismo error para inexistente, usado o vencido).
-- Los enlaces apuntan al **frontend** (`APP_URL/verify-email?token=…`, `APP_URL/reset-password?token=…`), que hace `POST` a la API. Así los escáneres de correo que abren enlaces no consumen el token.
+- Los enlaces apuntan al **frontend** (`APP_URL/verify-email?token=…`, `APP_URL/reset-password?token=…`, `APP_URL/confirm-email-change?token=…`), que hace `POST` a la API. Así los escáneres de correo que abren enlaces no consumen el token.
 - Verificar email exige token **y contraseña** de la cuenta. Orden: validar el token (si no sirve, 400), comprobar la contraseña (si no coincide o la cuenta no tiene, `401 INVALID_CREDENTIALS` y el token **no** se consume), y recién entonces consumirlo. Quien no conozca la contraseña (por ejemplo, porque un tercero registró su email) usa "recuperar contraseña", que define la propia y marca el email verificado.
 - Verificar email no inicia sesión. Restablecer contraseña marca el email como verificado (prueba control del correo), borra todas las sesiones, anula los demás tokens de recuperación y avisa a la persona por correo.
+
+### Cambio de email
+- `POST /auth/email/change` exige sesión y la contraseña actual. Sin contraseña (cuenta creada con Google) → `403 FORBIDDEN`: primero se crea una con "recuperar contraseña". Contraseña errada → `401 INVALID_CREDENTIALS`.
+- Con la contraseña correcta responde siempre `202 AcceptedResponse`, esté libre la dirección, sea de otra cuenta o la actual. Después de responder emite el token (reemplaza el pedido anterior, también cuando la dirección no sirve) y solo si está libre envía el enlace, **a la dirección nueva**.
+- `POST /auth/email/change/confirm` es pública: exige el token del enlace **y la contraseña** de la cuenta, con el mismo orden que verificar email (token, contraseña y recién entonces consumo; contraseña errada → `401 INVALID_CREDENTIALS` sin consumir). Así nadie hace que el dueño de una dirección confirme una cuenta con una contraseña ajena. En una transacción cambia el email, lo marca verificado, borra las demás sesiones y anula los tokens pendientes (verificación, recuperación y cambio). Si la dirección se ocupó mientras tanto → `400 INVALID_OR_EXPIRED_TOKEN`, sin cambiar nada. Después avisa a la dirección **anterior**.
+- La cuenta de Google vinculada sigue vinculada (se reconoce por `sub`, no por email).
+- Toda escritura decidida sobre un email o un hash leídos antes (emitir un token, crear una sesión, vincular Google, promover al admin) los compara bajo el bloqueo del usuario y no escribe si cambiaron.
 
 ### Respuestas que no revelan existencia de cuentas
 - `register`, `email/resend` y `password/forgot` responden siempre `202` con el mismo cuerpo, y el trabajo pesado (hash, envío) se hace igual en todos los casos.
@@ -219,6 +229,8 @@ Prefijo global `/api`. JSON. Esquemas en `contract/src/` (nombres entre parénte
 | `GET /auth/me` | sesión | — | `200 { user: PublicUser }` | 401 `UNAUTHENTICATED` |
 | `POST /auth/password/forgot` | pública | `{ email }` | `202 AcceptedResponse` | 400, 403 CSRF, 429 |
 | `POST /auth/password/reset` | pública | `{ token, password }` (`resetPasswordSchema`) | `204` | 400 `VALIDATION_ERROR` / `INVALID_OR_EXPIRED_TOKEN`, 403 CSRF, 429 |
+| `POST /auth/email/change` | sesión | `{ newEmail, password }` (`changeEmailSchema`, sin política de largo mínimo) | `202 AcceptedResponse` | 400, 401 `UNAUTHENTICATED` / `INVALID_CREDENTIALS`, 403 `FORBIDDEN` / CSRF, 429 |
+| `POST /auth/email/change/confirm` | pública | `{ token, password }` (`confirmEmailChangeSchema`) | `204` | 400 `VALIDATION_ERROR` / `INVALID_OR_EXPIRED_TOKEN`, 401 `INVALID_CREDENTIALS`, 403 CSRF, 429 |
 | `GET /auth/google` | pública | query `returnTo?` | `302` a Google + cookie `oauth` | `302 /login?error=google_disabled` |
 | `GET /auth/google/callback` | pública | query `code`, `state` (o `error`) | `302 APP_URL+returnTo` + cookie `sid` | `302 /login?error=…` (ver Google) |
 | `GET /admin/ping` | sesión + `admin` | — | `200 { ok: true }` | 401, 403 `FORBIDDEN` |
@@ -242,6 +254,7 @@ Swagger: `/api/docs` solo con `NODE_ENV=development`.
 | `SESSION_IDLE_DAYS` | `7` | no | Vencimiento por inactividad |
 | `EMAIL_VERIFICATION_TTL_HOURS` | `24` | no | |
 | `PASSWORD_RESET_TTL_MINUTES` | `30` | no | |
+| `EMAIL_CHANGE_TTL_MINUTES` | `60` | no | |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | `localhost` / `1025` / `false` | sí | Mailpit en local |
 | `SMTP_USER` / `SMTP_PASS` | vacío | no | Proveedor real |
 | `MAIL_FROM` | `"App <no-reply@example.com>"` | sí | |

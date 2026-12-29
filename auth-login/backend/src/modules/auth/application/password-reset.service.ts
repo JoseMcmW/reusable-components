@@ -25,8 +25,8 @@ export class PasswordResetService {
     this.background.run('password reset request', async () => {
       const user = await this.users.findByEmail(email);
       if (!user) return;
-      const token = await this.tokens.issue(user.id, 'password_reset');
-      await this.mailer.sendPasswordReset(user.email, token);
+      const token = await this.tokens.issue(user, 'password_reset');
+      if (token) await this.mailer.sendPasswordReset(user.email, token);
     });
   }
 

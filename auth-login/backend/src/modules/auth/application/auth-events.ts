@@ -6,6 +6,7 @@ export type AuthEvent =
   | 'email_verified'
   /** The recovery also verifies the email, without another line. */
   | 'password_changed'
+  | 'email_changed'
   | 'google_linked'
   /** Google took over an account whose email nobody had verified: its password and sessions ended. */
   | 'google_claimed';

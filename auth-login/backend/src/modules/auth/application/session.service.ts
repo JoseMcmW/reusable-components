@@ -8,7 +8,7 @@ import { AppError } from '../../../common/errors/app-error.js';
 import type { Env } from '../../../config/env.schema.js';
 import { SessionRepository } from '../data/session.repository.js';
 import { type Transaction, TransactionRunner } from '../data/transaction.js';
-import { UserRepository } from '../data/user.repository.js';
+import { UserRepository, type UserRecord } from '../data/user.repository.js';
 import { toPublicUser } from './public-user.js';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -33,14 +33,15 @@ export class SessionService extends SessionAuthenticator {
   }
 
   /**
-   * Always a new session (no fixation). `verifiedPasswordHash` is the hash the credentials were checked
-   * against: null result if the password changed meanwhile, so a concurrent reset leaves no session behind.
+   * Always a new session (no fixation). `verified` is the account the credentials were checked against: null
+   * result if its email or password changed meanwhile, so a concurrent reset or email change leaves no
+   * session behind.
    */
-  create(userId: string, verifiedPasswordHash: string | null): Promise<string | null> {
+  create(verified: Pick<UserRecord, 'id' | 'email' | 'passwordHash'>): Promise<string | null> {
     return this.transactions.run(async (tx) => {
-      const current = await this.users.lock(userId, tx);
-      if (!current || current.passwordHash !== verifiedPasswordHash) return null;
-      return this.open(userId, tx);
+      const current = await this.users.lock(verified.id, tx);
+      if (!current || current.email !== verified.email || current.passwordHash !== verified.passwordHash) return null;
+      return this.open(verified.id, tx);
     });
   }
 

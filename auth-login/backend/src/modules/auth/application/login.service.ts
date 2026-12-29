@@ -37,7 +37,7 @@ export class LoginService {
     // Only reachable with the right password
     if (!user.emailVerifiedAt) throw this.rejection('EMAIL_NOT_VERIFIED', user.id);
 
-    const sessionToken = await this.sessions.create(user.id, user.passwordHash);
+    const sessionToken = await this.sessions.create(user);
     if (!sessionToken) throw this.rejection('INVALID_CREDENTIALS', user.id);
     if (previousToken) await this.sessions.revoke(previousToken);
     this.events.record('login_succeeded', user.id);

@@ -21,6 +21,8 @@ const session = (overrides: Partial<SessionRecord> = {}): SessionRecord => ({
   ...overrides,
 });
 
+const verified = { id: 'user-1', email: 'user@example.com', passwordHash: 'hash' };
+
 function setup(found: SessionRecord | null = session()) {
   const sessions = {
     create: vi.fn(),
@@ -32,7 +34,7 @@ function setup(found: SessionRecord | null = session()) {
   const config: Record<string, number> = { SESSION_TTL_DAYS: 30, SESSION_IDLE_DAYS: 7 };
   const service = new SessionService(
     sessions as unknown as SessionRepository,
-    { lock: vi.fn().mockResolvedValue({ passwordHash: 'hash' }) } as unknown as UserRepository,
+    { lock: vi.fn().mockResolvedValue({ email: 'user@example.com', passwordHash: 'hash' }) } as unknown as UserRepository,
     { run: (work: (tx: object) => unknown) => work({}) } as unknown as TransactionRunner,
     { get: (name: string) => config[name] } as unknown as ConfigService<Env, true>,
   );
@@ -51,7 +53,7 @@ describe('SessionService', () => {
   it('stores only the hash of a new token, with the absolute expiry', async () => {
     const { service, sessions } = setup();
 
-    const token = await service.create('user-1', 'hash');
+    const token = await service.create(verified);
 
     expect(sessions.create.mock.calls[0]?.[0]).toEqual({
       userId: 'user-1',
@@ -62,10 +64,13 @@ describe('SessionService', () => {
     });
   });
 
-  it('creates nothing if the password changed since it was verified', async () => {
+  it.each([
+    ['password', { passwordHash: 'previous-hash' }],
+    ['email', { email: 'previous@example.com' }],
+  ])('creates nothing if the %s changed since it was verified', async (_name, stale) => {
     const { service, sessions } = setup();
 
-    await expect(service.create('user-1', 'previous-hash')).resolves.toBeNull();
+    await expect(service.create({ ...verified, ...stale })).resolves.toBeNull();
     expect(sessions.create).not.toHaveBeenCalled();
   });
 

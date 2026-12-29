@@ -10,4 +10,6 @@ export const paths = {
   verifyEmail: '/verify-email',
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
+  changeEmail: '/change-email',
+  confirmEmailChange: '/confirm-email-change',
 };

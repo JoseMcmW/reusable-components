@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../../config/env.schema.js';
 import {
   alreadyRegisteredEmail,
+  emailChangedEmail,
+  emailChangeEmail,
   googleClaimedEmail,
   googleLinkedEmail,
   passwordChangedEmail,
@@ -29,6 +31,16 @@ export class AuthMailer {
 
   sendPasswordReset(to: string, token: string): Promise<void> {
     return this.mail.send({ to, ...passwordResetEmail(this.link('/reset-password', token)) });
+  }
+
+  /** To the NEW address: the link proves that its owner agrees. */
+  sendEmailChange(to: string, token: string): Promise<void> {
+    return this.mail.send({ to, ...emailChangeEmail(this.link('/confirm-email-change', token)) });
+  }
+
+  /** To the PREVIOUS address, once the change is done. */
+  sendEmailChanged(to: string, newEmail: string): Promise<void> {
+    return this.mail.send({ to, ...emailChangedEmail(newEmail, this.link('/login')) });
   }
 
   sendAlreadyRegistered(to: string): Promise<void> {

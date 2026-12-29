@@ -15,10 +15,12 @@ import { HealthModule } from './modules/health/health.module.js';
 @Module({
   imports: [AppConfigModule, PrismaModule, SecurityModule, RateLimitModule, AuthModule, AdminModule, HealthModule],
   providers: [
-    // The order matters. CSRF first: a foreign site cannot spend the rate limit of a visitor
+    // The order matters. CSRF first: a foreign site cannot spend the rate limit of a visitor. The session
+    // goes before the rate limit because the `user` scope counts per signed in user (anonymous requests to
+    // a private endpoint are answered 401 without spending any counter)
     { provide: APP_GUARD, useClass: CsrfGuard },
-    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: SessionGuard },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })

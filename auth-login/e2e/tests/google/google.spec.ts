@@ -1,12 +1,18 @@
 // Full browser flow against a fake OpenID provider (support/fake-oidc.mjs). Never talks to Google.
 import type { BrowserContext, Page } from '@playwright/test';
 import {
+  PASSWORD,
+  button,
   createVerifiedUser,
   emailField,
+  field,
   googleButton,
+  heading,
+  link,
   login,
   newEmail,
-  PASSWORD,
+  newPasswordField,
+  passwordField,
   register,
   submitLogin,
   submitVerification,
@@ -15,7 +21,7 @@ import {
 import { BASE, expect, newPage, test } from '../../support/fixtures';
 import { emailLink, subjects } from '../../support/mail';
 import { expectSignedInAs, HOME_URL, logout } from '../../support/home';
-import { texts } from '../../support/texts';
+import { paths, texts } from '../../support/texts';
 
 const FAKE = process.env.FAKE_GOOGLE_URL ?? 'http://fake-google:9090';
 /** Outside Gmail and without `hd`, Google is not authoritative for an address. */
@@ -190,6 +196,37 @@ test('an external returnTo ends in the home page', async ({ page }) => {
     await expect(page, value).toHaveURL(HOME_URL);
     expect(await currentUser(page), value).toMatchObject({ email: identity.email });
   }
+});
+
+test('an account without password creates one and then changes its email', async ({ page }) => {
+  const email = newEmail('google-change', 'gmail.com');
+  const next = newEmail('google-changed-to');
+  await signInWithGoogle(page, { sub: newSubject(), email, email_verified: true });
+  await expectSignedInAs(page, email);
+
+  // It cannot change the email yet: the screen leads to creating a password
+  await page.goto(paths.changeEmail);
+  await expect(page.getByText(texts.changeEmail.noPassword)).toBeVisible();
+  await link(page, texts.changeEmail.createPassword).click();
+  await emailField(page).fill(email);
+  await button(page, texts.recovery.submit).click();
+  await page.goto(await emailLink(email, subjects.reset));
+  await newPasswordField(page).fill(PASSWORD);
+  await button(page, texts.reset.submit).click();
+  await expect(heading(page, texts.reset.doneTitle)).toBeVisible();
+
+  // With the password the whole change works
+  await page.goto(paths.changeEmail);
+  await submitLogin(page, email, PASSWORD);
+  await field(page, texts.changeEmail.newEmail).fill(next);
+  await passwordField(page).fill(PASSWORD);
+  await button(page, texts.changeEmail.submit).click();
+  await expect(page.getByRole('status')).toContainText(texts.changeEmail.sent);
+  await page.goto(await emailLink(next, subjects.emailChange));
+  await passwordField(page).fill(PASSWORD);
+  await button(page, texts.confirmEmailChange.submit).click();
+  await expect(page.getByRole('status')).toContainText(texts.confirmEmailChange.success);
+  expect(await currentUser(page)).toMatchObject({ email: next, hasPassword: true });
 });
 
 test('the rate limit of the Google endpoints leads back to the login', async ({ page, newContext }) => {

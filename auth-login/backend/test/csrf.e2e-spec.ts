@@ -41,6 +41,8 @@ describe('CSRF protection', () => {
     'logout',
     'password/forgot',
     'password/reset',
+    'email/change',
+    'email/change/confirm',
   ])('requires a token on POST /auth/%s', async (path) => {
     const response = await ctx.client().send(`/api/auth/${path}`, {});
 

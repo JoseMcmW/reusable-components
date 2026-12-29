@@ -4,6 +4,32 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.11.0 (2026-12-29)
+
+Cambia el contrato HTTP (solo se suma). **Hay una migración nueva** y cambia el orden de los guards: leé «Al actualizar».
+
+### Agregado
+
+- Cambio de email: `POST /api/auth/email/change` (sesión y contraseña actual) y `POST /api/auth/email/change/confirm` (con el enlace que llega a la dirección nueva y la contraseña de la cuenta). La respuesta no revela si la dirección ya tiene cuenta, confirmar cierra las demás sesiones y anula los enlaces pendientes, y la dirección anterior recibe un aviso. Una cuenta sin contraseña tiene que crear una antes.
+- Pantallas `/change-email` (con sesión, enlazada desde el inicio de ejemplo) y `/confirm-email-change`.
+- Alcance `user` en el límite de intentos: cuenta por usuario, use la IP que use. Pedir un cambio de email admite 5 cada 15 min por IP y por usuario.
+- `EMAIL_CHANGE_TTL_MINUTES` (60).
+- La suite E2E suma el recorrido del cambio de email, también en `prod`.
+- Migración que solo agrega: valor `email_change` en `AuthTokenType` y columna `auth_tokens.newEmail`.
+
+### Cambiado
+
+- `UserRepository.lock` devuelve el email además del hash, y las escrituras decididas sobre datos leídos antes (tokens, sesiones, vínculo con Google, promoción del admin) los comparan bajo el bloqueo: `OneTimeTokenService.issue` recibe la cuenta leída y puede devolver `null`, y `SessionService.create` recibe la cuenta verificada.
+- El guard de sesión corre antes que el del límite de intentos. Un pedido sin sesión a un endpoint privado responde 401 sin gastar contadores (hoy no había ninguno privado con límite).
+
+### Al actualizar
+
+- Aplicá la migración antes de publicar la API (`npm run db:migrate -w backend`).
+- En `app.module.ts`, el orden de los guards globales es CSRF, **sesión**, **límite de intentos**, roles. Con el orden anterior el límite por usuario no se aplica y nada falla a la vista.
+- Sumá `EMAIL_CHANGE_TTL_MINUTES` a tu entorno si no querés 60.
+- Si mantenés tus propios textos, sumá `changeEmail` y `confirmEmailChange` (interfaz) y `emailChange` y `emailChanged` (correos). Revisá el aviso al email anterior: dice que se contacte a quien administra la aplicación.
+- Con una pantalla de inicio propia, enlazá `paths.changeEmail` desde donde la persona administra su cuenta.
+
 ## 0.10.0 (2026-12-29)
 
 Sin cambios en el contrato HTTP, la base de datos, las rutas ni las dependencias.

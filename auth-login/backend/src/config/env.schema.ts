@@ -30,6 +30,7 @@ const envSchema = z
     SESSION_IDLE_DAYS: positiveInt.default(7),
     EMAIL_VERIFICATION_TTL_HOURS: positiveInt.default(24),
     PASSWORD_RESET_TTL_MINUTES: positiveInt.default(30),
+    EMAIL_CHANGE_TTL_MINUTES: positiveInt.default(60),
     SMTP_HOST: z.string(),
     SMTP_PORT: port,
     SMTP_SECURE: flag,

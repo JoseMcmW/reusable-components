@@ -63,7 +63,7 @@ export class RegistrationService {
   }
 
   private async sendVerification(user: UserRecord): Promise<void> {
-    const token = await this.tokens.issue(user.id, 'email_verification');
-    await this.mailer.sendVerification(user.email, token);
+    const token = await this.tokens.issue(user, 'email_verification');
+    if (token) await this.mailer.sendVerification(user.email, token);
   }
 }
