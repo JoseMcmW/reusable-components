@@ -17,7 +17,7 @@ const filters = args.filter((arg) => arg !== '--keep').map((arg) => arg.replaceA
 
 /** Filters of each suite. A filter that matches no file is an error: a typo must not end as a green run. */
 function selectTests() {
-  const selected = { app: [], google: [] };
+  const selected = { app: [], google: [], prod: [] };
   for (const filter of filters) {
     const path = filter.replace(/(:\d+)+$/, '');
     let found = false;
@@ -77,6 +77,7 @@ if (!project.includes('e2e') || developmentProjects().includes(project)) {
 
 const base = ['compose', '-p', project, '-f', 'compose.yaml', '-f', 'e2e/compose.e2e.yaml'];
 const withGoogle = [...base, '-f', 'e2e/compose.google.yaml'];
+const withProd = [...withGoogle, '-f', 'e2e/compose.prod.yaml'];
 
 function docker(args, { allowFailure = false } = {}) {
   console.log(`\n> docker ${args.map((a) => (a.includes('PASSWORD=') ? 'ADMIN_PASSWORD=***' : a)).join(' ')}`);
@@ -111,7 +112,7 @@ for (const folder of ['playwright-report', 'test-results']) {
 let passed = false;
 try {
   // Always from an empty database
-  docker([...withGoogle, '--profile', 'e2e', 'down', '--volumes', '--remove-orphans']);
+  docker([...withProd, '--profile', 'e2e', 'down', '--volumes', '--remove-orphans']);
   up(base, 'db', 'mail', 'api', 'web');
   docker([...base, 'exec', '-T', 'api', 'npm', 'run', 'db:migrate', '-w', 'backend']);
   seedAdmins();
@@ -122,14 +123,19 @@ try {
     up(withGoogle, 'api');
     results.google = suite(withGoogle, 'google');
   }
+  if (shouldRun('prod')) {
+    // The production image of the web, behind a proxy that takes its place at localhost:5173
+    up(withProd, 'api', 'webprod', 'edge');
+    results.prod = suite(withProd, 'prod');
+  }
   passed = Object.values(results).every(Boolean);
   const summary = Object.entries(results).map(([name, ok]) => `Suite ${name}: ${ok ? 'passed' : 'FAILED'}.`);
   console.log(`\n${summary.join(' ')}${filters.length ? ' (filtered run: not the whole suite)' : ''}`);
 } catch (error) {
   console.error(error.message);
 } finally {
-  if (!passed) docker([...withGoogle, 'logs', '--no-color', '--tail', '200', 'api', 'web'], { allowFailure: true });
-  if (keep) console.log(`\nEnvironment kept. Remove it with: docker compose -p ${project} down --volumes`);
-  else docker([...withGoogle, '--profile', 'e2e', 'down', '--volumes', '--remove-orphans'], { allowFailure: true });
+  if (!passed) docker([...withProd, 'logs', '--no-color', '--tail', '200', 'api', 'web', 'webprod', 'edge'], { allowFailure: true });
+  if (keep) console.log(`\nEnvironment kept. Remove it with: docker compose -p ${project} down --volumes --remove-orphans`);
+  else docker([...withProd, '--profile', 'e2e', 'down', '--volumes', '--remove-orphans'], { allowFailure: true });
 }
 process.exitCode = passed ? 0 : 1;

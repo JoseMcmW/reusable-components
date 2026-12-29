@@ -1,0 +1,31 @@
+# Third phase of the E2E run: a smoke test of the production image of the web, where the Content-Security-Policy of
+# server.mjs applies. That image does not serve /api, so a small proxy puts both behind the same origin.
+services:
+  webprod:
+    build:
+      context: ./frontend
+      target: prod
+      additional_contexts:
+        workspace: .
+
+  edge:
+    # The base image of the production stage: it only runs the proxy
+    image: node:26.14.0-bookworm-slim
+    command: ["node", "/e2e/prod-edge.mjs"]
+    init: true
+    volumes:
+      - ./e2e/support/prod-edge.mjs:/e2e/prod-edge.mjs:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      webprod:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  e2e:
+    # http://localhost:5173 is now the proxy
+    network_mode: service:edge

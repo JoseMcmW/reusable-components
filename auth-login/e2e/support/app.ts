@@ -24,6 +24,12 @@ export const googleButton = (page: Page) => link(page, texts.google.button);
 export const scrollTop = (page: Page) => page.evaluate(() => document.documentElement.scrollTop);
 export const scrollToEnd = (page: Page) => page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 
+/** Larger text, as a browser setting would. Through the CSSOM: the CSP of the production image blocks a <style>. */
+export const setRootFontSize = (page: Page, size: string) =>
+  page.evaluate((value) => {
+    document.documentElement.style.fontSize = value;
+  }, size);
+
 /** The toast that shows. One that was just replaced stays behind it for as long as Sonner takes to remove it. */
 export const toast = (page: Page) => page.locator('[data-testid="toast"][data-front="true"]');
 export const closeToast = (page: Page) => toast(page).getByRole('button', { name: texts.common.closeNotice, exact: true });

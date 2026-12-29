@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// One report per suite: run.mjs executes "app" and "google" against differently configured APIs
+// One report per suite: run.mjs executes each one against a differently configured environment
 const suite = process.env.SUITE ?? 'app';
 
 export default defineConfig({
@@ -20,5 +20,6 @@ export default defineConfig({
   projects: [
     { name: 'app', testDir: './tests/app' },
     { name: 'google', testDir: './tests/google' },
+    { name: 'prod', testDir: './tests/prod' },
   ],
 });

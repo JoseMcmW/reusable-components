@@ -12,6 +12,7 @@ import {
   register,
   scrollToEnd,
   scrollTop,
+  setRootFontSize,
   settled,
   submitLogin,
   toast,
@@ -214,7 +215,7 @@ test('in the pages with a session the theme button also leaves with the page', a
   await page.setViewportSize({ width: 320, height: 320 });
   await login(page, first.email, first.password);
   await expectSignedInAs(page, first.email);
-  await page.addStyleTag({ content: 'html { font-size: 32px }' });
+  await setRootFontSize(page, '32px');
   const top = async () => (await themeToggle(page).boundingBox())!.y;
   const before = await top();
   await scrollToEnd(page);
@@ -299,7 +300,7 @@ test('the home page with very large text has no horizontal scroll at 320 px', as
   await page.setViewportSize({ width: 320, height: 480 });
   await login(page, first.email, first.password);
   await expectSignedInAs(page, first.email);
-  await page.addStyleTag({ content: 'html { font-size: 40px }' });
+  await setRootFontSize(page, '40px');
   await expectNoHorizontalScroll(page, 'home');
 });
 
