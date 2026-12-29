@@ -100,11 +100,14 @@ const replacements = {
 const pattern = new RegExp(`@${COMPONENT}/|${COMPONENT.replaceAll('-', '_')}|${COMPONENT}|\\bApp <no-reply@example\\.com>`, 'g');
 const rename = (text) => text.replace(pattern, (match) => replacements[match]);
 
-function setBrand(file, keys, text) {
+function setBrand(file, keys, text, missing = fail) {
   let result = text;
   for (const key of keys) {
     const line = new RegExp(`^( +${key}: )'[^'\\n]*',`, 'm');
-    if (!line.test(result)) fail(`${file} has no "${key}" line to replace`);
+    if (!line.test(result)) {
+      missing(`${file} has no "${key}" line to replace`);
+      continue;
+    }
     // Both files use single quotes
     const quoted = `'${displayName.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
     result = result.replace(line, (_, start) => `${start}${quoted},`);
@@ -129,7 +132,9 @@ const BRANDED = {
 };
 for (const file of files(source)) {
   const keys = BRANDED[file];
-  plan(join(source, file), join(target, file), keys ? (text) => setBrand(file, keys, rename(text)) : rename);
+  // Versions before 0.10.0 have no brand in the texts of the emails
+  const missing = file === BRAND ? fail : (message) => console.warn(`Note: ${message}: set it by hand if this version has it.`);
+  plan(join(source, file), join(target, file), keys ? (text) => setBrand(file, keys, rename(text), missing) : rename);
 }
 if (!existsSync(join(source, BRAND))) console.warn(`Note: no ${BRAND} in this version: set the title and panel texts by hand.`);
 

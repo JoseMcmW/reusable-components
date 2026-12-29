@@ -42,7 +42,7 @@ Después, arrancá como indica el [README](../README.md#instalación-y-arranque)
 | Imagen del panel izquierdo del acceso (opcional) | `panelImage` en `brand.ts`; el archivo, en `frontend/public/` ([cómo se ve](../README.md#imagen-del-panel)) |
 | Nombre que muestran los correos | `common.brand` en `backend/src/modules/mail/templates/texts.ts` |
 | Textos, tono e idioma | `frontend/src/shared/content/texts.ts` y `backend/src/modules/mail/templates/texts.ts` |
-| Color de la marca (`--primary`) y colores de ambos temas | tokens en `frontend/src/index.css` |
+| Color de la marca (`--primary`) y colores de ambos temas | tokens en `frontend/src/index.css` (los correos repiten los colores en `backend/src/modules/mail/templates/layout.ts`: cambialos juntos) |
 
 Al reemplazar las páginas de ejemplo, borrá `features/home/` (con sus pruebas) y `e2e/tests/app/example-home.spec.ts`, y quitá de `texts.ts` los bloques `home` y `admin` cuando `e2e/support/home.ts` ya no los use. Las pruebas de acceso no usan tus páginas: montan las de reemplazo de `frontend/src/test/pages.tsx`.
 

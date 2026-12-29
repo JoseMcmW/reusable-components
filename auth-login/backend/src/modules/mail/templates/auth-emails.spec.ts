@@ -13,6 +13,8 @@ import { mailTexts } from './texts.js';
 const url = 'https://app.test/link?token=abc-123';
 const recoveryUrl = 'https://app.test/forgot-password';
 const { brand, fallback } = mailTexts.common;
+/** As a client shows it: an application may name its brand "Tom & Jerry's". */
+const decode = (html: string) => html.replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)));
 
 describe('account emails', () => {
   it.each([
@@ -24,12 +26,13 @@ describe('account emails', () => {
     ['Google claimed', googleClaimedEmail(url), mailTexts.googleClaimed],
   ])('%s: shares the layout, with a plain text version and nothing remote', (_name, email, texts) => {
     expect(email.subject).toBe(texts.subject);
-    expect(email.html).toContain(`>${brand}</td>`);
-    expect(email.html).toContain(`>${texts.subject}</h1>`);
-    expect(email.html).toContain(fallback);
+    const shown = decode(email.html);
+    expect(shown).toContain(`>${brand}</td>`);
+    expect(shown).toContain(`>${texts.subject}</h1>`);
+    expect(shown).toContain(fallback);
     // The button and the link to copy
     expect(email.html.split(`href="${url}"`)).toHaveLength(3);
-    expect(email.html).toContain(`>${texts.action}</a>`);
+    expect(shown).toContain(`>${texts.action}</a>`);
     expect(email.html).not.toMatch(/src=|url\(|<link|@import|undefined/);
 
     for (const part of [brand, texts.subject, `${texts.action}: ${url}`, texts.outro]) expect(email.text).toContain(part);
