@@ -325,6 +325,8 @@ const publicPaths = [
   paths.forgotPassword,
   paths.resetPassword,
   `${paths.resetPassword}?token=${'a'.repeat(43)}`,
+  paths.confirmEmailChange,
+  `${paths.confirmEmailChange}?token=${'a'.repeat(43)}`,
   '/nothing',
 ];
 
@@ -343,6 +345,9 @@ for (const [width, height] of viewports) {
     await login(page, first.email, first.password);
     await expectSignedInAs(page, first.email);
     await expectNoHorizontalScroll(page, 'home');
+    await page.goto(paths.changeEmail);
+    await expect(heading(page, texts.changeEmail.title)).toBeVisible();
+    await expectNoHorizontalScroll(page, 'change email');
     await page.goto(paths.admin);
     await expectAdminConfirmed(page);
     await expectNoHorizontalScroll(page, 'admin');

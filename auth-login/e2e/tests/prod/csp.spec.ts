@@ -7,10 +7,12 @@ import {
   button,
   createVerifiedUser,
   emailField,
+  field,
   googleButton,
   login,
   newEmail,
   newPasswordField,
+  passwordField,
   submitLogin,
   toast,
 } from '../../support/app';
@@ -105,6 +107,16 @@ test('registration, error notice, theme, login and password recovery', async ({ 
   await expect(page.getByText(texts.reset.done)).toBeVisible();
   await login(page, email, 'another-password-123');
   await expectSignedInAs(page, email);
+
+  const next = newEmail('csp-changed');
+  await page.goto(paths.changeEmail);
+  await field(page, texts.changeEmail.newEmail).fill(next);
+  await passwordField(page).fill('another-password-123');
+  await button(page, texts.changeEmail.submit).click();
+  await expect(page.getByText(texts.changeEmail.sent)).toBeVisible();
+  await page.goto(await emailLink(next, subjects.emailChange));
+  await button(page, texts.confirmEmailChange.submit).click();
+  await expect(page.getByText(texts.confirmEmailChange.success)).toBeVisible();
 });
 
 test('sign in with Google', async ({ page }) => {
