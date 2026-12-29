@@ -3,6 +3,7 @@ import { SessionAuthenticator } from '../../common/auth/session-authenticator.js
 import { MailModule } from '../mail/mail.module.js';
 import { AdminSeedService } from './application/admin-seed.service.js';
 import { AuthEvents } from './application/auth-events.js';
+import { EmailChangeService } from './application/email-change.service.js';
 import { GoogleLoginService } from './application/google-login.service.js';
 import { GoogleOidcPort } from './application/google-oidc.port.js';
 import { LoginService } from './application/login.service.js';
@@ -39,6 +40,7 @@ import { SessionCookie } from './http/session-cookie.js';
     RegistrationService,
     LoginService,
     PasswordResetService,
+    EmailChangeService,
     AdminSeedService,
     { provide: GoogleOidcPort, useClass: GoogleOidcClient },
     PendingAuthorizations,

@@ -126,6 +126,8 @@ describe('Zod contract integration', () => {
       'GET /api/auth/google/callback': '302',
       'POST /api/auth/password/forgot': '202 400 403 429',
       'POST /api/auth/password/reset': '204 400 403 429',
+      'POST /api/auth/email/change': '202 400 401 403 429',
+      'POST /api/auth/email/change/confirm': '204 400 403 429',
       'GET /api/admin/ping': '200 401 403',
     });
     expect(Object.values(body.components.securitySchemes)).toEqual([{ type: 'apiKey', in: 'cookie', name: 'sid' }]);

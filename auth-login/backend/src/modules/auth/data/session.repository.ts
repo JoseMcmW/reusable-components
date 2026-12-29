@@ -44,4 +44,9 @@ export class SessionRepository {
   async deleteAllForUser(userId: string, tx: Transaction): Promise<void> {
     await tx.session.deleteMany({ where: { userId } });
   }
+
+  /** Every session of the user except the one with `keepTokenHash`; without it, all of them. */
+  async deleteOthersForUser(userId: string, keepTokenHash: string | undefined, tx: Transaction): Promise<void> {
+    await tx.session.deleteMany({ where: { userId, ...(keepTokenHash && { tokenHash: { not: keepTokenHash } }) } });
+  }
 }

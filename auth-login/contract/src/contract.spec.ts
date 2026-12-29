@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   acceptedResponseSchema,
   authConfigSchema,
+  changeEmailSchema,
   csrfResponseSchema,
   emailOnlySchema,
   errorCodeSchema,
@@ -74,6 +75,14 @@ describe('verifyEmailSchema', () => {
     expect(verifyEmailSchema.safeParse({ token: 'token', password: 'a'.repeat(129) }).success).toBe(false);
     expect(verifyEmailSchema.safeParse({ token: 'token' }).success).toBe(false);
     expect(verifyEmailSchema.safeParse({ password: 'x' }).success).toBe(false);
+  });
+});
+
+describe('email change', () => {
+  it('normalizes the new address and requires the current password, without the length policy', () => {
+    expect(changeEmailSchema.parse({ newEmail: ' User@Example.COM ', password: 'x' })).toEqual({ newEmail: email, password: 'x' });
+    expect(changeEmailSchema.safeParse({ newEmail: email, password: '' }).success).toBe(false);
+    expect(changeEmailSchema.safeParse({ newEmail: 'nope', password: 'x' }).success).toBe(false);
   });
 });
 

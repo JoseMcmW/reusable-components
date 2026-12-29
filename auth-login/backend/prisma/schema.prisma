@@ -18,6 +18,7 @@ enum Role {
 enum AuthTokenType {
   email_verification
   password_reset
+  email_change
 }
 
 model User {
@@ -63,6 +64,8 @@ model AuthToken {
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime      @default(now())
+  /// Only for `email_change`: the address to switch to
+  newEmail  String?
 
   @@index([userId, type])
   @@map("auth_tokens")

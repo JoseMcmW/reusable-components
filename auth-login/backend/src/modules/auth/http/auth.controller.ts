@@ -3,6 +3,10 @@ import {
   type AcceptedResponse,
   type AuthConfig,
   authConfigSchema,
+  changeEmailSchema,
+  type ChangeEmailInput,
+  tokenSchema,
+  type TokenInput,
   type CsrfResponse,
   csrfResponseSchema,
   emailOnlySchema,
@@ -30,6 +34,7 @@ import { Public } from '../../../common/decorators/public.js';
 import { ApiCsrf, apiErrors } from '../../../common/openapi/api-docs.js';
 import { zodResponse } from '../../../common/openapi/zod-openapi.js';
 import { RateLimit, RATE_LIMITS } from '../../../common/rate-limit/rate-limit.js';
+import { EmailChangeService } from '../application/email-change.service.js';
 import { LoginService } from '../application/login.service.js';
 import { PasswordResetService } from '../application/password-reset.service.js';
 import { RegistrationService } from '../application/registration.service.js';
@@ -47,6 +52,7 @@ export class AuthController {
     private readonly registration: RegistrationService,
     private readonly login: LoginService,
     private readonly passwordReset: PasswordResetService,
+    private readonly emailChange: EmailChangeService,
     private readonly sessions: SessionService,
     private readonly sessionCookie: SessionCookie,
     private readonly csrf: CsrfService,
@@ -167,5 +173,35 @@ export class AuthController {
   @apiErrors('VALIDATION_ERROR', 'INVALID_OR_EXPIRED_TOKEN', 'CSRF_INVALID', 'RATE_LIMITED')
   async resetPassword(@Body({ schema: resetPasswordSchema }) input: ResetPasswordInput): Promise<void> {
     await this.passwordReset.reset(input);
+  }
+
+  @Post('email/change')
+  @HttpCode(202)
+  @RateLimit(RATE_LIMITS.emailChange)
+  @ApiCookieAuth()
+  @ApiCsrf()
+  @zodResponse(acceptedResponseSchema, {
+    status: 202,
+    description: 'Same answer whether or not the new email already has an account',
+  })
+  @apiErrors('VALIDATION_ERROR', 'UNAUTHENTICATED', 'INVALID_CREDENTIALS', 'FORBIDDEN', 'CSRF_INVALID', 'RATE_LIMITED')
+  async changeEmail(
+    @CurrentUser() current: AuthenticatedUser,
+    @Body({ schema: changeEmailSchema }) input: ChangeEmailInput,
+  ): Promise<AcceptedResponse> {
+    await this.emailChange.request(current.id, input);
+    return ACCEPTED;
+  }
+
+  /** Public: the link sent to the new address is the proof. */
+  @Public()
+  @Post('email/change/confirm')
+  @HttpCode(204)
+  @RateLimit(RATE_LIMITS.tokenUse)
+  @ApiCsrf()
+  @ApiNoContentResponse({ description: 'Ends the other sessions of the user; the one sent, if hers, stays' })
+  @apiErrors('VALIDATION_ERROR', 'INVALID_OR_EXPIRED_TOKEN', 'CSRF_INVALID', 'RATE_LIMITED')
+  async confirmEmailChange(@Body({ schema: tokenSchema }) input: TokenInput, @Req() request: Request): Promise<void> {
+    await this.emailChange.confirm(input, this.sessionCookie.read(request));
   }
 }

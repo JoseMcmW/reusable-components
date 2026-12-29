@@ -21,6 +21,13 @@ export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 export const resetPasswordSchema = z.object({ token: oneTimeTokenSchema, password: passwordSchema });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
+export const tokenSchema = z.object({ token: oneTimeTokenSchema });
+export type TokenInput = z.infer<typeof tokenSchema>;
+
+/** Authenticated: asks for a link to confirm `newEmail`, proving the current password. */
+export const changeEmailSchema = z.object({ newEmail: emailSchema, password: currentPasswordSchema });
+export type ChangeEmailInput = z.infer<typeof changeEmailSchema>;
+
 export const authConfigSchema = z.object({ googleEnabled: z.boolean() });
 export type AuthConfig = z.infer<typeof authConfigSchema>;
 

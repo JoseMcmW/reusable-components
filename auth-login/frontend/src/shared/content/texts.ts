@@ -131,6 +131,27 @@ export const texts = {
     doneTitle: 'Contraseña actualizada',
     done: 'Cerramos tus sesiones activas. Entrá con la contraseña nueva.',
   },
+  changeEmail: {
+    title: 'Cambiar email',
+    description: (email: string) => `Tu email actual es ${email}.`,
+    newEmail: 'Email nuevo',
+    passwordHint: 'La pedimos para confirmar que sos vos.',
+    submit: 'Enviar enlace de confirmación',
+    // Generic on purpose: it cannot tell whether the address has an account, and the lifetime is configured in the server
+    sent: 'Si el email se puede usar y no es el actual, te enviamos un enlace. El cambio vale cuando lo confirmes.',
+    wrongPassword: 'La contraseña no es correcta.',
+    noPassword: 'Tu cuenta no tiene contraseña (entrás con Google). Para cambiar el email, primero creá una.',
+    createPassword: 'Crear una contraseña',
+  },
+  confirmEmailChange: {
+    title: 'Confirmar email nuevo',
+    description: 'Al confirmar, la cuenta pasa a usar esta dirección y se cierran las demás sesiones.',
+    submit: 'Confirmar email nuevo',
+    submitting: 'Confirmando…',
+    successTitle: 'Email actualizado',
+    success: 'Desde ahora entrás con tu email nuevo.',
+    invalidLink: 'El enlace no es válido o ya venció. Pedí otro desde tu cuenta.',
+  },
   forbidden: {
     title: 'No tenés acceso',
     description: 'Tu cuenta no tiene permiso para ver esta página.',

@@ -34,10 +34,14 @@ export const createRoutes = (pages: RouteObject[] = privatePages): RouteObject[]
           { path: paths.verifyEmail, lazy: authPages.verifyEmail },
           { path: paths.forgotPassword, lazy: authPages.forgotPassword },
           { path: paths.resetPassword, lazy: authPages.resetPassword },
+          { path: paths.confirmEmailChange, lazy: authPages.confirmEmailChange },
           { path: '*', Component: NotFoundPage },
         ],
       },
-      { Component: ProtectedLayout, children: [...rootRedirect, ...pages] },
+      {
+        Component: ProtectedLayout,
+        children: [...rootRedirect, { path: paths.changeEmail, lazy: authPages.changeEmail }, ...pages],
+      },
     ],
   },
 ];

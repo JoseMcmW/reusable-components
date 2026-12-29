@@ -28,6 +28,19 @@ export const mailTexts = {
     recovery: 'Olvidé mi contraseña',
     outro: 'Tu cuenta no cambió. Si no fuiste vos, ignorá este mensaje.',
   },
+  emailChange: {
+    subject: 'Confirmá tu email nuevo',
+    intro: 'Pediste usar este email en tu cuenta. El cambio vale recién cuando abras el enlace y lo confirmes.',
+    action: 'Confirmar el email nuevo',
+    outro: 'El enlace vence pronto y se usa una sola vez. Si no lo pediste, ignorá este mensaje: no cambiará nada.',
+  },
+  emailChanged: {
+    subject: 'Cambió el email de tu cuenta',
+    intro: (newEmail: string) =>
+      `El email de tu cuenta ahora es ${newEmail}. En esta dirección no vas a recibir más mensajes de la cuenta.`,
+    action: 'Iniciar sesión',
+    outro: 'Si no fuiste vos, alguien con acceso a tu cuenta lo cambió: avisá cuanto antes a quien administra la aplicación.',
+  },
   passwordChanged: {
     subject: 'Cambió la contraseña de tu cuenta',
     intro: 'La contraseña de tu cuenta cambió y se cerraron todas las sesiones abiertas.',

@@ -17,6 +17,7 @@ describe('HomePage', () => {
     expect(await screen.findByRole('heading', { name: texts.home.title })).toBeInTheDocument();
     expect(screen.getByText(texts.home.signedInAs('user@example.com'))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: texts.session.logout })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: texts.changeEmail.title })).toHaveAttribute('href', paths.changeEmail);
     expect(screen.queryByRole('link', { name: texts.home.adminLink })).not.toBeInTheDocument();
   });
 });

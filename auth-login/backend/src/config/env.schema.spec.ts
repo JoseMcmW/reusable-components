@@ -29,6 +29,7 @@ describe('parseEnv', () => {
       SESSION_IDLE_DAYS: 7,
       EMAIL_VERIFICATION_TTL_HOURS: 24,
       PASSWORD_RESET_TTL_MINUTES: 30,
+      EMAIL_CHANGE_TTL_MINUTES: 60,
     });
   });
 

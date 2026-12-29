@@ -109,5 +109,12 @@ export function createHandlers(state: MockState, { delayMs = 0, onChange = () =>
       if (response.ok) state.user = null;
       return response;
     }),
+    post('/auth/email/change', ({ newEmail = '', password }) => {
+      if (!state.user) return apiError('UNAUTHENTICATED');
+      if (!state.user.hasPassword) return apiError('FORBIDDEN');
+      if (password === 'wrong-password') return apiError('INVALID_CREDENTIALS');
+      return sendLink({ email: newEmail });
+    }),
+    post('/auth/email/change/confirm', consumeToken),
   ];
 }

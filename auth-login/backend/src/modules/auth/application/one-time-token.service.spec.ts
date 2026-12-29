@@ -14,6 +14,7 @@ const pending: AuthTokenRecord = {
   tokenHash: sha256Hex('secret'),
   expiresAt: new Date(Date.now() + 60_000),
   usedAt: null,
+  newEmail: null,
 };
 
 function setup(found: AuthTokenRecord | null = pending, consumed = true) {
@@ -25,7 +26,11 @@ function setup(found: AuthTokenRecord | null = pending, consumed = true) {
     invalidatePending: vi.fn(),
     delete: vi.fn(),
   };
-  const config: Record<string, number> = { EMAIL_VERIFICATION_TTL_HOURS: 24, PASSWORD_RESET_TTL_MINUTES: 30 };
+  const config: Record<string, number> = {
+    EMAIL_VERIFICATION_TTL_HOURS: 24,
+    PASSWORD_RESET_TTL_MINUTES: 30,
+    EMAIL_CHANGE_TTL_MINUTES: 60,
+  };
   const service = new OneTimeTokenService(
     tokens as unknown as AuthTokenRepository,
     { lock: vi.fn() } as unknown as UserRepository,
@@ -39,6 +44,7 @@ describe('OneTimeTokenService', () => {
   it.each([
     ['email_verification' as const, 24 * 3_600_000],
     ['password_reset' as const, 30 * 60_000],
+    ['email_change' as const, 60 * 60_000],
   ])('issues a %s token, replacing the previous ones', async (type, lifetime) => {
     const { service, tokens } = setup();
 
@@ -55,7 +61,7 @@ describe('OneTimeTokenService', () => {
 
     await expect(setup().service.consume('secret', 'password_reset', apply)).resolves.toBe('user-1');
 
-    expect(apply).toHaveBeenCalledWith('user-1', {});
+    expect(apply).toHaveBeenCalledWith('user-1', {}, pending);
   });
 
   it('tells the owner of a token without using it', async () => {

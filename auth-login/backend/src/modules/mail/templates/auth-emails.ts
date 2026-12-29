@@ -23,6 +23,13 @@ export const alreadyRegisteredEmail = (loginUrl: string, recoveryUrl: string): C
   });
 };
 
+export const emailChangeEmail = (url: string): Content => email(mailTexts.emailChange, url);
+
+export const emailChangedEmail = (newEmail: string, loginUrl: string): Content => {
+  const { intro, ...texts } = mailTexts.emailChanged;
+  return email({ ...texts, intro: intro(newEmail) }, loginUrl);
+};
+
 export const passwordChangedEmail = (url: string): Content => email(mailTexts.passwordChanged, url);
 
 export const googleLinkedEmail = (url: string): Content => email(mailTexts.googleLinked, url);

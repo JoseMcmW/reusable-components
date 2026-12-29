@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import type { Transaction } from './transaction.js';
 
-export type TokenType = 'email_verification' | 'password_reset';
+export type TokenType = 'email_verification' | 'password_reset' | 'email_change';
 
 export interface AuthTokenRecord {
   id: string;
@@ -11,13 +11,15 @@ export interface AuthTokenRecord {
   tokenHash: string;
   expiresAt: Date;
   usedAt: Date | null;
+  /** Only for `email_change`. */
+  newEmail: string | null;
 }
 
 @Injectable()
 export class AuthTokenRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(token: Omit<AuthTokenRecord, 'id' | 'usedAt'>, tx: Transaction): Promise<void> {
+  async create(token: Omit<AuthTokenRecord, 'id' | 'usedAt' | 'newEmail'> & { newEmail?: string }, tx: Transaction): Promise<void> {
     await tx.authToken.create({ data: token });
   }
 
