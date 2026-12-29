@@ -17,6 +17,8 @@ const pending: AuthTokenRecord = {
   newEmail: null,
 };
 
+const user = { id: 'user-1', email: 'user@example.com', passwordHash: 'hash' };
+
 function setup(found: AuthTokenRecord | null = pending, consumed = true) {
   const tokens = {
     create: vi.fn(),
@@ -33,7 +35,7 @@ function setup(found: AuthTokenRecord | null = pending, consumed = true) {
   };
   const service = new OneTimeTokenService(
     tokens as unknown as AuthTokenRepository,
-    { lock: vi.fn() } as unknown as UserRepository,
+    { lock: vi.fn().mockResolvedValue({ email: user.email, passwordHash: user.passwordHash }) } as unknown as UserRepository,
     { run: (work: (tx: object) => unknown) => work({}) } as unknown as TransactionRunner,
     { get: (name: string) => config[name] } as unknown as ConfigService<Env, true>,
   );
@@ -48,12 +50,24 @@ describe('OneTimeTokenService', () => {
   ])('issues a %s token, replacing the previous ones', async (type, lifetime) => {
     const { service, tokens } = setup();
 
-    const token = await service.issue('user-1', type);
+    const token = (await service.issue(user, type))!;
 
     expect(tokens.deleteAll).toHaveBeenCalledWith('user-1', type, {});
     const [created] = tokens.create.mock.calls[0] as [AuthTokenRecord];
     expect(created.tokenHash).toBe(sha256Hex(token));
     expect(Math.abs(created.expiresAt.getTime() - Date.now() - lifetime)).toBeLessThan(5000);
+  });
+
+  it.each([
+    ['password_reset' as const, { email: 'previous@example.com' }],
+    ['email_change' as const, { email: 'previous@example.com' }],
+    ['email_change' as const, { passwordHash: 'previous-hash' }],
+  ])('issues no %s token when the account read before is stale: %o', async (type, stale) => {
+    const { service, tokens } = setup();
+
+    await expect(service.issue({ ...user, ...stale }, type)).resolves.toBeNull();
+    expect(tokens.deleteAll).not.toHaveBeenCalled();
+    expect(tokens.create).not.toHaveBeenCalled();
   });
 
   it('applies the effect for the owner of a valid token', async () => {

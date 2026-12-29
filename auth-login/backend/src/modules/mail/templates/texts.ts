@@ -30,7 +30,7 @@ export const mailTexts = {
   },
   emailChange: {
     subject: 'Confirmá tu email nuevo',
-    intro: 'Pediste usar este email en tu cuenta. El cambio vale recién cuando abras el enlace y lo confirmes.',
+    intro: 'Alguien pidió usar este email en una cuenta. El cambio vale recién cuando abras el enlace y lo confirmes con la contraseña de esa cuenta.',
     action: 'Confirmar el email nuevo',
     outro: 'El enlace vence pronto y se usa una sola vez. Si no lo pediste, ignorá este mensaje: no cambiará nada.',
   },

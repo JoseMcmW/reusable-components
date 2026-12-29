@@ -54,6 +54,12 @@ test('change the email with the password and a link sent to the new address', as
   await page.goto(url);
   await expect(page).toHaveURL((current) => current.pathname === paths.confirmEmailChange && current.search === '');
   await expect(heading(page, confirmation.title)).toBeVisible();
+  // A wrong password does not use the link
+  await field(page, texts.fields.password).fill('wrong-password-000');
+  await button(page, confirmation.submit).click();
+  await expect(toast(page)).toContainText(texts.verification.wrongPassword);
+  await expect(field(page, texts.fields.password)).toHaveAttribute('aria-invalid', 'true');
+  await field(page, texts.fields.password).fill(PASSWORD);
   await button(page, confirmation.submit).click();
   await expect(page.getByRole('status')).toContainText(confirmation.success);
   await expect(page.getByRole('status')).toBeFocused();
@@ -73,6 +79,7 @@ test('change the email with the password and a link sent to the new address', as
 
   // Single use
   await page.goto(url);
+  await field(page, texts.fields.password).fill(PASSWORD);
   await button(page, confirmation.submit).click();
   await expect(page.getByRole('alert')).toContainText(confirmation.invalidLink);
 });

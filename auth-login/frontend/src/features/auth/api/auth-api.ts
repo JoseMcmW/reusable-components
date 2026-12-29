@@ -8,7 +8,7 @@ import {
   type PublicUser,
   type RegisterInput,
   type ResetPasswordInput,
-  type TokenInput,
+  type ConfirmEmailChangeInput,
   type VerifyEmailInput,
 } from '@auth-login/contract';
 import { isApiError } from '@/shared/lib/api-error';
@@ -65,8 +65,8 @@ export async function changeEmail(input: ChangeEmailInput): Promise<void> {
   await http.post('/auth/email/change', input);
 }
 
-/** The link is the proof: the session of the browser, if it is the account's, stays open. */
-export async function confirmEmailChange(input: TokenInput): Promise<void> {
+/** The link and the password are the proof: the session of the browser, if it is the account's, stays open. */
+export async function confirmEmailChange(input: ConfirmEmailChangeInput): Promise<void> {
   await http.post('/auth/email/change/confirm', input);
 }
 

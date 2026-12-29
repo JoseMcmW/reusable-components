@@ -1,5 +1,8 @@
 import { Logger } from '@nestjs/common';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { AdminSeedService } from '../src/modules/auth/application/admin-seed.service.js';
+import type { PasswordHasher } from '../src/modules/auth/application/password-hasher.js';
+import type { UserRepository } from '../src/modules/auth/data/user.repository.js';
 import { mailTexts } from '../src/modules/mail/templates/texts.js';
 import { type AuthApp, createAuthApp, PASSWORD, sha256 } from './support/auth-app.js';
 import { type Client, randomIp } from './support/client.js';
@@ -22,8 +25,8 @@ describe('email change (RC-058)', () => {
     await ctx.idle();
     return response;
   };
-  const confirm = async (client: Client, token: string) => {
-    const response = await client.post('/api/auth/email/change/confirm', { token });
+  const confirm = async (client: Client, token: string, password = PASSWORD) => {
+    const response = await client.post('/api/auth/email/change/confirm', { token, password });
     await ctx.idle();
     return response;
   };
@@ -115,6 +118,108 @@ describe('email change (RC-058)', () => {
     for (const client of sessions) expect((await client.get('/api/auth/me')).status).toBe(401);
     expect((await bystander.get('/api/auth/me')).status).toBe(200);
     expect((await find(user.id)).email).toBe(newEmail);
+  });
+
+  it('needs the password of the account, and a wrong one does not use the link', async () => {
+    const { user, client, token, newEmail } = await requested();
+
+    const wrong = await confirm(ctx.client(), token, 'not the password');
+    const missing = await ctx.client().post('/api/auth/email/change/confirm', { token });
+
+    expect([wrong.status, wrong.body.error.code]).toEqual([401, 'INVALID_CREDENTIALS']);
+    expect([missing.status, missing.body.error.code]).toEqual([400, 'VALIDATION_ERROR']);
+    expect((await find(user.id)).email).toBe(user.email);
+    expect((await client.get('/api/auth/me')).status).toBe(200);
+    expect((await confirm(client, token)).status).toBe(204);
+    expect((await find(user.id)).email).toBe(newEmail);
+  });
+
+  describe('a write decided on what was read before the change or the recovery', () => {
+    // Imported after the application, which loads its own copy of the modules
+    const provider = async <T>(path: string, name: string) =>
+      ctx.app.get<T>(((await import(path)) as Record<string, new () => T>)[name]!);
+    let users: UserRepository;
+    let hasher: PasswordHasher;
+    let seed: AdminSeedService;
+
+    beforeAll(async () => {
+      users = await provider('../src/modules/auth/data/user.repository.js', 'UserRepository');
+      hasher = await provider('../src/modules/auth/application/password-hasher.js', 'PasswordHasher');
+      seed = await provider('../src/modules/auth/application/admin-seed.service.js', 'AdminSeedService');
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    /** Runs `meanwhile` once, after the next call to the method has its answer and before the caller sees it. */
+    function interleave<T extends object>(target: T, method: keyof T & string, meanwhile: () => Promise<void>) {
+      const original = (target[method] as (...args: unknown[]) => Promise<unknown>).bind(target);
+      const spy = vi.spyOn(target as Record<string, (...args: unknown[]) => Promise<unknown>>, method);
+      spy.mockImplementationOnce(async (...args) => {
+        const result = await original(...args);
+        await meanwhile();
+        return result;
+      });
+    }
+
+    const confirmNow = (token: string) => async () => {
+      const response = await ctx.client().post('/api/auth/email/change/confirm', { token, password: PASSWORD });
+      expect(response.status).toBe(204);
+    };
+    const pendingTokens = (userId: string) => ctx.prisma.authToken.count({ where: { userId, usedAt: null } });
+
+    it('sends no recovery link to the previous address', async () => {
+      const { user, token } = await requested();
+      interleave(users, 'findByEmail', confirmNow(token));
+
+      await ctx.client().post('/api/auth/password/forgot', { email: user.email });
+      await ctx.idle();
+
+      expect(ctx.mail.to(user.email).map((mail) => mail.subject)).toEqual([mailTexts.emailChanged.subject]);
+      expect(await pendingTokens(user.id)).toBe(0);
+    });
+
+    it('issues no change link after a password recovery', async () => {
+      const user = await ctx.createUser();
+      const client = await ctx.signedIn(user.email);
+      await ctx.client().post('/api/auth/password/forgot', { email: user.email });
+      await ctx.idle();
+      const reset = ctx.mail.token(user.email);
+      interleave(hasher, 'verify', async () => {
+        const response = await ctx.client().post('/api/auth/password/reset', { token: reset, password: 'another password 1' });
+        expect(response.status).toBe(204);
+      });
+      const newEmail = ctx.newEmail();
+
+      await request(client, newEmail);
+
+      expect(ctx.mail.to(newEmail)).toEqual([]);
+      expect(await pendingTokens(user.id)).toBe(0);
+    });
+
+    it('opens no session for a login with the previous address', async () => {
+      const { user, token } = await requested();
+      interleave(hasher, 'verify', confirmNow(token));
+
+      const response = await ctx.client().post('/api/auth/login', { email: user.email, password: PASSWORD });
+      await ctx.idle();
+
+      expect(response.status).toBe(401);
+      // The confirmation closed the session that asked for the change
+      expect(await ctx.prisma.session.count({ where: { userId: user.id } })).toBe(0);
+    });
+
+    it('does not promote an account that left the address of the administrator', async () => {
+      const { user, token, newEmail } = await requested();
+      interleave(users, 'findByEmail', confirmNow(token));
+
+      await expect(seed.ensureAdmin(user.email, 'another password 1')).rejects.toThrow(
+        'changed its email',
+      );
+
+      expect(await find(user.id)).toMatchObject({ email: newEmail, role: 'user', passwordHash: user.passwordHash });
+    });
   });
 
   it('is annulled by a password recovery', async () => {

@@ -4,6 +4,7 @@ import { texts } from '@/shared/content/texts';
 // The schemas of the contract are the only validation rules; here they only get the texts of the interface.
 export {
   changeEmailSchema,
+  confirmEmailChangeSchema,
   emailOnlySchema,
   loginSchema,
   registerSchema,

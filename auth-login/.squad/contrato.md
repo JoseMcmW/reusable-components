@@ -3,7 +3,7 @@
 Estado: aprobado. Solo el Arquitecto modifica este documento.
 Cambio v2 (2026-12-04, aprobado por Jose): verificar el email exige la contraseña (cierra el pre-registro por un tercero) y el seed de admin redefine la contraseña al promover.
 Cambio v3 (2026-12-04, aprobado por Jose): la vinculación automática de Google a una cuenta verificada exige que Google sea autoritativo para el email, y el rate limit de los endpoints de Google redirige al login.
-Cambio v4 (2026-12-29, aprobado por Jose, RC-058): cambio de correo (`POST /auth/email/change` y `/email/change/confirm`), tipo de token `email_change` y límite de intentos por usuario.
+Cambio v4 (2026-12-29, aprobado por Jose, RC-058): cambio de correo (`POST /auth/email/change` y `/email/change/confirm`, este último con la contraseña), tipo de token `email_change` y límite de intentos por usuario.
 Lo que cambió desde entonces sin alterar las rutas ni los esquemas de entrada está en `../CHANGELOG.md` y en `decisiones.md`.
 
 ## Stack
@@ -169,8 +169,9 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
 ### Cambio de email
 - `POST /auth/email/change` exige sesión y la contraseña actual. Sin contraseña (cuenta creada con Google) → `403 FORBIDDEN`: primero se crea una con "recuperar contraseña". Contraseña errada → `401 INVALID_CREDENTIALS`.
 - Con la contraseña correcta responde siempre `202 AcceptedResponse`, esté libre la dirección, sea de otra cuenta o la actual. Después de responder emite el token (reemplaza el pedido anterior, también cuando la dirección no sirve) y solo si está libre envía el enlace, **a la dirección nueva**.
-- `POST /auth/email/change/confirm` es pública: el enlace es la prueba. En una transacción cambia el email, lo marca verificado, borra las demás sesiones y anula los tokens pendientes (verificación, recuperación y cambio). Si la dirección se ocupó mientras tanto → `400 INVALID_OR_EXPIRED_TOKEN`, sin cambiar nada. Después avisa a la dirección **anterior**.
+- `POST /auth/email/change/confirm` es pública: exige el token del enlace **y la contraseña** de la cuenta, con el mismo orden que verificar email (token, contraseña y recién entonces consumo; contraseña errada → `401 INVALID_CREDENTIALS` sin consumir). Así nadie hace que el dueño de una dirección confirme una cuenta con una contraseña ajena. En una transacción cambia el email, lo marca verificado, borra las demás sesiones y anula los tokens pendientes (verificación, recuperación y cambio). Si la dirección se ocupó mientras tanto → `400 INVALID_OR_EXPIRED_TOKEN`, sin cambiar nada. Después avisa a la dirección **anterior**.
 - La cuenta de Google vinculada sigue vinculada (se reconoce por `sub`, no por email).
+- Toda escritura decidida sobre un email o un hash leídos antes (emitir un token, crear una sesión, vincular Google, promover al admin) los compara bajo el bloqueo del usuario y no escribe si cambiaron.
 
 ### Respuestas que no revelan existencia de cuentas
 - `register`, `email/resend` y `password/forgot` responden siempre `202` con el mismo cuerpo, y el trabajo pesado (hash, envío) se hace igual en todos los casos.
@@ -229,7 +230,7 @@ Prefijo global `/api`. JSON. Esquemas en `contract/src/` (nombres entre parénte
 | `POST /auth/password/forgot` | pública | `{ email }` | `202 AcceptedResponse` | 400, 403 CSRF, 429 |
 | `POST /auth/password/reset` | pública | `{ token, password }` (`resetPasswordSchema`) | `204` | 400 `VALIDATION_ERROR` / `INVALID_OR_EXPIRED_TOKEN`, 403 CSRF, 429 |
 | `POST /auth/email/change` | sesión | `{ newEmail, password }` (`changeEmailSchema`, sin política de largo mínimo) | `202 AcceptedResponse` | 400, 401 `UNAUTHENTICATED` / `INVALID_CREDENTIALS`, 403 `FORBIDDEN` / CSRF, 429 |
-| `POST /auth/email/change/confirm` | pública | `{ token }` (`tokenSchema`) | `204` | 400 `VALIDATION_ERROR` / `INVALID_OR_EXPIRED_TOKEN`, 403 CSRF, 429 |
+| `POST /auth/email/change/confirm` | pública | `{ token, password }` (`confirmEmailChangeSchema`) | `204` | 400 `VALIDATION_ERROR` / `INVALID_OR_EXPIRED_TOKEN`, 401 `INVALID_CREDENTIALS`, 403 CSRF, 429 |
 | `GET /auth/google` | pública | query `returnTo?` | `302` a Google + cookie `oauth` | `302 /login?error=google_disabled` |
 | `GET /auth/google/callback` | pública | query `code`, `state` (o `error`) | `302 APP_URL+returnTo` + cookie `sid` | `302 /login?error=…` (ver Google) |
 | `GET /admin/ping` | sesión + `admin` | — | `200 { ok: true }` | 401, 403 `FORBIDDEN` |

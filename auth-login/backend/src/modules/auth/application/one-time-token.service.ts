@@ -5,7 +5,7 @@ import { AppError } from '../../../common/errors/app-error.js';
 import type { Env } from '../../../config/env.schema.js';
 import { type AuthTokenRecord, AuthTokenRepository, type TokenType } from '../data/auth-token.repository.js';
 import { type Transaction, TransactionRunner } from '../data/transaction.js';
-import { UserRepository } from '../data/user.repository.js';
+import { UserRepository, type UserRecord } from '../data/user.repository.js';
 
 /** Single-use tokens for email verification, password recovery and email change. */
 @Injectable()
@@ -28,10 +28,21 @@ export class OneTimeTokenService {
   /**
    * The new token replaces those of the same type, so each user has one row per type at most. `newEmail` is
    * only for `email_change`.
+   *
+   * `user` is the account as the caller read it. Nothing is issued (null) if its email changed meanwhile, as
+   * the link would go to a mailbox that is no longer the account's; nor, for `email_change`, if the password
+   * that authorized the request did.
    */
-  issue(userId: string, type: TokenType, newEmail?: string): Promise<string> {
+  issue(
+    user: Pick<UserRecord, 'id' | 'email' | 'passwordHash'>,
+    type: TokenType,
+    newEmail?: string,
+  ): Promise<string | null> {
+    const { id: userId } = user;
     return this.transactions.run(async (tx) => {
-      await this.users.lock(userId, tx);
+      const current = await this.users.lock(userId, tx);
+      if (!current || current.email !== user.email) return null;
+      if (type === 'email_change' && current.passwordHash !== user.passwordHash) return null;
       const token = randomToken();
       await this.tokens.deleteAll(userId, type, tx);
       await this.tokens.create(

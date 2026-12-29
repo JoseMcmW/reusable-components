@@ -1,4 +1,4 @@
-import type { ChangeEmailInput, TokenInput } from '@auth-login/contract';
+import type { ChangeEmailInput, ConfirmEmailChangeInput } from '@auth-login/contract';
 import { Injectable } from '@nestjs/common';
 import { BackgroundTasks } from '../../../common/background/background-tasks.js';
 import { sha256Hex } from '../../../common/crypto/tokens.js';
@@ -11,8 +11,8 @@ import { OneTimeTokenService } from './one-time-token.service.js';
 import { PasswordHasher } from './password-hasher.js';
 
 /**
- * Change of the account email: the password proves who asks, and a link sent to the NEW address proves
- * that its owner agrees. Nothing here may reveal whether the new address already has an account.
+ * Change of the account email: the password proves who asks, and a link sent to the NEW address, used with
+ * that password again, proves that the same person controls that mailbox. Nothing here may reveal whether the new address already has an account.
  */
 @Injectable()
 export class EmailChangeService {
@@ -39,19 +39,26 @@ export class EmailChangeService {
     if (!(await this.hasher.verify(user.passwordHash, password))) throw new AppError('INVALID_CREDENTIALS');
 
     this.background.run('email change request', async () => {
-      const token = await this.tokens.issue(user.id, 'email_change', newEmail);
+      const token = await this.tokens.issue(user, 'email_change', newEmail);
       // Nothing is sent to an address of another account (or to the current one)
-      if (newEmail === user.email || (await this.users.findByEmail(newEmail))) return;
+      if (!token || newEmail === user.email || (await this.users.findByEmail(newEmail))) return;
       await this.mailer.sendEmailChange(newEmail, token);
     });
   }
 
   /**
+   * The link proves control of the new mailbox and the password that whoever opens it owns the account, so
+   * that nobody can make the owner of an address confirm an account with a password chosen by someone else.
+   * A wrong password leaves the token usable.
+   *
    * Using the link is what changes the address, which counts as verified. Every other session and
    * pending token of the account ends (also the ones of the old mailbox); the session making this request,
    * if it belongs to the same user, stays. The previous address is told afterwards.
    */
-  async confirm({ token }: TokenInput, currentSessionToken: string | undefined): Promise<void> {
+  async confirm({ token, password }: ConfirmEmailChangeInput, currentSessionToken: string | undefined): Promise<void> {
+    const owner = await this.users.findById(await this.tokens.ownerOf(token, 'email_change'));
+    if (!(await this.hasher.verify(owner?.passwordHash ?? null, password))) throw new AppError('INVALID_CREDENTIALS');
+    // Every change of password annuls the pending tokens, so this fails if it changed meanwhile
     const keep = currentSessionToken ? sha256Hex(currentSessionToken) : undefined;
     let change: { from: string; to: string } | undefined;
 

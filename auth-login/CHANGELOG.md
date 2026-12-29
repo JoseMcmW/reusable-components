@@ -10,7 +10,7 @@ Cambia el contrato HTTP (solo se suma). **Hay una migración nueva** y cambia el
 
 ### Agregado
 
-- Cambio de email: `POST /api/auth/email/change` (sesión y contraseña actual) y `POST /api/auth/email/change/confirm` (con el enlace que llega a la dirección nueva). La respuesta no revela si la dirección ya tiene cuenta, confirmar cierra las demás sesiones y anula los enlaces pendientes, y la dirección anterior recibe un aviso. Una cuenta sin contraseña tiene que crear una antes.
+- Cambio de email: `POST /api/auth/email/change` (sesión y contraseña actual) y `POST /api/auth/email/change/confirm` (con el enlace que llega a la dirección nueva y la contraseña de la cuenta). La respuesta no revela si la dirección ya tiene cuenta, confirmar cierra las demás sesiones y anula los enlaces pendientes, y la dirección anterior recibe un aviso. Una cuenta sin contraseña tiene que crear una antes.
 - Pantallas `/change-email` (con sesión, enlazada desde el inicio de ejemplo) y `/confirm-email-change`.
 - Alcance `user` en el límite de intentos: cuenta por usuario, use la IP que use. Pedir un cambio de email admite 5 cada 15 min por IP y por usuario.
 - `EMAIL_CHANGE_TTL_MINUTES` (60).
@@ -19,6 +19,7 @@ Cambia el contrato HTTP (solo se suma). **Hay una migración nueva** y cambia el
 
 ### Cambiado
 
+- `UserRepository.lock` devuelve el email además del hash, y las escrituras decididas sobre datos leídos antes (tokens, sesiones, vínculo con Google, promoción del admin) los comparan bajo el bloqueo: `OneTimeTokenService.issue` recibe la cuenta leída y puede devolver `null`, y `SessionService.create` recibe la cuenta verificada.
 - El guard de sesión corre antes que el del límite de intentos. Un pedido sin sesión a un endpoint privado responde 401 sin gastar contadores (hoy no había ninguno privado con límite).
 
 ### Al actualizar

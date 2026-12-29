@@ -146,6 +146,8 @@ export const texts = {
   confirmEmailChange: {
     title: 'Confirmar email nuevo',
     description: 'Al confirmar, la cuenta pasa a usar esta dirección y se cierran las demás sesiones.',
+    passwordHint: 'La de la cuenta que pidió el cambio.',
+    wrongPasswordHelp: 'Si no la recordás, recuperala con tu email actual y después pedí el cambio de nuevo.',
     submit: 'Confirmar email nuevo',
     submitting: 'Confirmando…',
     successTitle: 'Email actualizado',

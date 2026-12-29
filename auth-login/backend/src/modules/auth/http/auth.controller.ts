@@ -5,8 +5,8 @@ import {
   authConfigSchema,
   changeEmailSchema,
   type ChangeEmailInput,
-  tokenSchema,
-  type TokenInput,
+  confirmEmailChangeSchema,
+  type ConfirmEmailChangeInput,
   type CsrfResponse,
   csrfResponseSchema,
   emailOnlySchema,
@@ -193,15 +193,18 @@ export class AuthController {
     return ACCEPTED;
   }
 
-  /** Public: the link sent to the new address is the proof. */
+  /** Public: the link sent to the new address and the password of the account are the proof. */
   @Public()
   @Post('email/change/confirm')
   @HttpCode(204)
   @RateLimit(RATE_LIMITS.tokenUse)
   @ApiCsrf()
   @ApiNoContentResponse({ description: 'Ends the other sessions of the user; the one sent, if hers, stays' })
-  @apiErrors('VALIDATION_ERROR', 'INVALID_OR_EXPIRED_TOKEN', 'CSRF_INVALID', 'RATE_LIMITED')
-  async confirmEmailChange(@Body({ schema: tokenSchema }) input: TokenInput, @Req() request: Request): Promise<void> {
+  @apiErrors('VALIDATION_ERROR', 'INVALID_OR_EXPIRED_TOKEN', 'INVALID_CREDENTIALS', 'CSRF_INVALID', 'RATE_LIMITED')
+  async confirmEmailChange(
+    @Body({ schema: confirmEmailChangeSchema }) input: ConfirmEmailChangeInput,
+    @Req() request: Request,
+  ): Promise<void> {
     await this.emailChange.confirm(input, this.sessionCookie.read(request));
   }
 }

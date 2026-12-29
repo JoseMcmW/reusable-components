@@ -9,7 +9,7 @@ import { AuthMailer } from '../../mail/application/auth-mailer.js';
 import { OAuthAccountRepository } from '../data/oauth-account.repository.js';
 import { SessionRepository } from '../data/session.repository.js';
 import { type Transaction, TransactionRunner } from '../data/transaction.js';
-import { UserRepository } from '../data/user.repository.js';
+import { UserRepository, type UserRecord } from '../data/user.repository.js';
 import { AuthEvents } from './auth-events.js';
 import { type GoogleIdentity, GoogleOidcPort } from './google-oidc.port.js';
 import { isGoogleEnabled } from './google-settings.js';
@@ -169,7 +169,7 @@ export class GoogleLoginService {
       }
       const existing = await this.users.findByEmail(address, tx);
       if (!existing) throw new Error('The account disappeared while linking it');
-      const outcome = await this.link(existing.id, subject, isAuthoritativeFor(address, hostedDomain), tx);
+      const outcome = await this.link(existing, subject, isAuthoritativeFor(address, hostedDomain), tx);
       return {
         userId: existing.id,
         sessionToken: await this.sessions.open(existing.id, tx),
@@ -179,17 +179,19 @@ export class GoogleLoginService {
   }
 
   private async link(
-    userId: string,
+    { id: userId, email }: UserRecord,
     subject: string,
     authoritative: boolean,
     tx: Transaction,
   ): Promise<'unchanged' | 'linked' | 'claimed'> {
-    await this.users.lock(userId, tx);
+    const locked = await this.users.lock(userId, tx);
     const current = await this.accounts.findByUser(userId, PROVIDER, tx);
     if (current) {
       if (current.providerAccountId !== subject) throw new GoogleRejection('google_account_conflict', userId);
       return 'unchanged'; // Linked meanwhile by a concurrent request
     }
+    // Found by an address it no longer has: Google vouched for that one, not for this account
+    if (locked?.email !== email) throw new GoogleRejection('google_failed', userId);
     // Read under the lock: it may have been verified meanwhile
     const user = await this.users.findById(userId, tx);
     const claimed = !user?.emailVerifiedAt;

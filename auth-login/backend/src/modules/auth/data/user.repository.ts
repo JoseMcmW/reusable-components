@@ -33,10 +33,11 @@ export class UserRepository {
   /**
    * Locks the row until the transaction ends. Every change to the sessions, tokens or password of a user
    * takes this lock first, which serializes them (and always in this order, so they cannot deadlock).
+   * Returns the current email and hash: a write decided on what was read before must compare them.
    */
-  async lock(id: string, tx: Transaction): Promise<{ passwordHash: string | null } | null> {
-    const rows = await tx.$queryRaw<{ passwordHash: string | null }[]>`
-      SELECT "passwordHash" FROM "users" WHERE "id" = ${id}::uuid FOR UPDATE`;
+  async lock(id: string, tx: Transaction): Promise<Pick<UserRecord, 'email' | 'passwordHash'> | null> {
+    const rows = await tx.$queryRaw<Pick<UserRecord, 'email' | 'passwordHash'>[]>`
+      SELECT "email", "passwordHash" FROM "users" WHERE "id" = ${id}::uuid FOR UPDATE`;
     return rows[0] ?? null;
   }
 

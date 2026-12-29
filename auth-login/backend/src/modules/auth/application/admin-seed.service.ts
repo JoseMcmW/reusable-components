@@ -34,7 +34,7 @@ export class AdminSeedService {
       if (!user) throw new Error('The account disappeared while seeding; run the seed again');
     }
     if (user.role === 'admin' && user.emailVerifiedAt) return 'unchanged';
-    await this.promote(user.id, await this.hashPassword(rawPassword));
+    await this.promote(user.id, email, await this.hashPassword(rawPassword));
     return 'promoted';
   }
 
@@ -42,9 +42,11 @@ export class AdminSeedService {
    * Whoever registered the account may not be the administrator: the password is replaced, and the
    * sessions and pending tokens obtained with the previous one end.
    */
-  private promote(userId: string, passwordHash: string): Promise<void> {
+  private promote(userId: string, email: string, passwordHash: string): Promise<void> {
     return this.transactions.run(async (tx) => {
-      await this.users.lock(userId, tx);
+      if ((await this.users.lock(userId, tx))?.email !== email) {
+        throw new Error('The account changed its email while seeding; run the seed again');
+      }
       await this.users.setPasswordHash(userId, passwordHash, tx);
       await this.users.markEmailVerified(userId, new Date(), tx);
       await this.users.setRole(userId, 'admin', tx);

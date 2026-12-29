@@ -115,6 +115,7 @@ test('registration, error notice, theme, login and password recovery', async ({ 
   await button(page, texts.changeEmail.submit).click();
   await expect(page.getByText(texts.changeEmail.sent)).toBeVisible();
   await page.goto(await emailLink(next, subjects.emailChange));
+  await passwordField(page).fill('another-password-123');
   await button(page, texts.confirmEmailChange.submit).click();
   await expect(page.getByText(texts.confirmEmailChange.success)).toBeVisible();
 });

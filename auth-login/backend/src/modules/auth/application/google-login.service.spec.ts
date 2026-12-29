@@ -35,6 +35,8 @@ interface Options {
   linked?: object | null;
   /** The account that already has the email, and its Google account if any. */
   existing?: { emailVerifiedAt: Date | null; googleSubject?: string };
+  /** The email the account has once locked, if it changed after being found. */
+  lockedEmail?: string;
 }
 
 function setup(options: Options = {}) {
@@ -44,12 +46,13 @@ function setup(options: Options = {}) {
     exchangeCode: vi.fn().mockResolvedValue(options.identity ?? identity),
   };
   const { existing } = options;
-  const stored = existing && { id: 'user-1', ...existing };
+  const address = (options.identity ?? identity).email?.toLowerCase();
+  const stored = existing && { id: 'user-1', email: address, ...existing };
   const users = {
     create: vi.fn().mockResolvedValue(existing ? null : { id: 'user-1' }),
     findByEmail: vi.fn().mockResolvedValue(stored),
     findById: vi.fn().mockResolvedValue(stored),
-    lock: vi.fn(),
+    lock: vi.fn().mockResolvedValue({ email: options.lockedEmail ?? address }),
     setPasswordHash: vi.fn(),
     markEmailVerified: vi.fn(),
   };
@@ -193,6 +196,18 @@ describe('GoogleLoginService', () => {
 
     await expect(complete()).resolves.toEqual({ redirectUrl: `${APP}/login?error=google_account_conflict` });
     expect(events.record.mock.calls).toEqual([['login_failed', 'user-1']]);
+  });
+
+  it('links nothing to an account that left the address while it was being linked', async () => {
+    const { complete, accounts, sessions } = setup({
+      identity: { ...identity, email: 'user@gmail.com' },
+      existing: { emailVerifiedAt: new Date() },
+      lockedEmail: 'other@example.com',
+    });
+
+    await expect(complete()).resolves.toEqual({ redirectUrl: `${APP}/login?error=google_failed` });
+    expect(accounts.create).not.toHaveBeenCalled();
+    expect(sessions.open).not.toHaveBeenCalled();
   });
 
   it('links and takes over an unverified account whatever the domain', async () => {

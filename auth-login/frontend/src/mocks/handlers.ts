@@ -3,7 +3,7 @@ import type { ErrorCode, ErrorDetail, PublicUser } from '@auth-login/contract';
 
 /**
  * In-memory imitation of the API contract, shared by the tests and by `npm run dev:mock`.
- * Special inputs: password "wrong-password" (login and email verification), emails starting with "unverified", "limited"
+ * Special inputs: password "wrong-password" (login, email verification and email change), emails starting with "unverified", "limited"
  * or "admin", and the one-time token "valid-token" (any other token is rejected).
  */
 export interface MockState {
@@ -74,6 +74,13 @@ export function createHandlers(state: MockState, { delayMs = 0, onChange = () =>
   const consumeToken = ({ token }: Body) =>
     token === 'valid-token' ? noContent() : apiError('INVALID_OR_EXPIRED_TOKEN');
 
+  // A wrong password does not consume the token
+  const consumeTokenWithPassword = (body: Body) => {
+    if (!body.password) return apiError('VALIDATION_ERROR', [{ path: 'password', message: 'Required' }]);
+    if (body.token !== 'valid-token') return consumeToken(body);
+    return body.password === 'wrong-password' ? apiError('INVALID_CREDENTIALS') : consumeToken(body);
+  };
+
   return [
     get('/auth/config', () => HttpResponse.json({ googleEnabled: state.googleEnabled })),
     get('/auth/csrf', () => HttpResponse.json({ csrfToken: csrfTokenOf(state) })),
@@ -98,12 +105,7 @@ export function createHandlers(state: MockState, { delayMs = 0, onChange = () =>
     post('/auth/register', sendLink),
     post('/auth/email/resend', sendLink),
     post('/auth/password/forgot', sendLink),
-    post('/auth/email/verify', (body) => {
-      if (!body.password) return apiError('VALIDATION_ERROR', [{ path: 'password', message: 'Required' }]);
-      if (body.token !== 'valid-token') return consumeToken(body);
-      // A wrong password does not consume the token
-      return body.password === 'wrong-password' ? apiError('INVALID_CREDENTIALS') : consumeToken(body);
-    }),
+    post('/auth/email/verify', consumeTokenWithPassword),
     post('/auth/password/reset', (body) => {
       const response = consumeToken(body);
       if (response.ok) state.user = null;
@@ -115,6 +117,6 @@ export function createHandlers(state: MockState, { delayMs = 0, onChange = () =>
       if (password === 'wrong-password') return apiError('INVALID_CREDENTIALS');
       return sendLink({ email: newEmail });
     }),
-    post('/auth/email/change/confirm', consumeToken),
+    post('/auth/email/change/confirm', consumeTokenWithPassword),
   ];
 }

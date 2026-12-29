@@ -4,7 +4,7 @@ Login listo para copiar a una app nueva, para no volver a planificarlo ni progra
 
 - Registro con email y contraseña, verificación de email y reenvío.
 - Login, logout y sesión en el servidor (cookie), protección CSRF y límite de intentos.
-- Recuperación de contraseña y cambio de email (con la contraseña y un enlace a la dirección nueva).
+- Recuperación de contraseña y cambio de email (con la contraseña, al pedirlo y al confirmarlo, y un enlace a la dirección nueva).
 - Login con Google (OpenID Connect, código + PKCE). **Probado solo contra dobles y un proveedor falso: nunca con credenciales reales.**
 - Roles `user` y `admin`, con guard en el backend, ruta protegida en el frontend y seed del primer admin.
 - Interfaz completa (tema claro y oscuro, textos en español centralizados) y un modo para desarrollarla sin backend.
