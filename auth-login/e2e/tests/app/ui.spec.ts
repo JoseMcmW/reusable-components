@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { CDPSession, Locator, Page } from '@playwright/test';
 import {
   ADMINS,
   button,
@@ -223,6 +223,15 @@ test('in the pages with a session the theme button also leaves with the page', a
   expect(await top()).toBeCloseTo(before - scrolled, 0);
 });
 
+/** A finger that moves up from a point, in short steps. */
+async function dragUp(cdp: CDPSession, x: number, from: number, distance: number) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] });
+  for (let moved = 4; moved <= distance; moved += 4) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from - moved }] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
 test('a general error fits a small screen with large text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 });
   await page.route('**/api/auth/login', (route) => route.fulfill({ status: 500, json: {} }));
@@ -243,12 +252,7 @@ test('a general error fits a small screen with large text', async ({ page }) => 
   await settled(page);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
-  await cdp.send('Input.synthesizeScrollGesture', {
-    x: box.x + box.width / 2,
-    y: box.y + box.height / 2,
-    yDistance: -1000,
-    gestureSourceType: 'touch',
-  });
+  await dragUp(cdp, box.x + box.width / 2, box.y + box.height - 20, 200);
   await expect.poll(() => shown.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThan(1);
   expect(await shown.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await expect(closeToast(page)).toBeInViewport({ ratio: 1 });
@@ -369,14 +373,7 @@ test('a short finger drag on the toast does not leave it out of place', async ({
   await settled(page);
   const start = (await toast(page).boundingBox())!;
 
-  const x = start.x + start.width / 2;
-  let y = start.y + start.height / 2;
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  for (let step = 0; step < 8; step++) {
-    y -= 4;
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
-  }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await dragUp(cdp, start.x + start.width / 2, start.y + start.height / 2, 32);
 
   // Swiped away, or back where it was: never stuck half way with the close button cut off
   await expect.poll(async () => ((await toast(page).count()) ? (await toast(page).boundingBox())?.y : start.y)).toBeCloseTo(start.y, 0);
