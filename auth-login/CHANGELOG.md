@@ -177,7 +177,7 @@ Correcciones de las pantallas de acceso. Sin cambios en el contrato HTTP, la bas
 - La verificación de email vuelve a comprobar que el mensaje sale bajo el campo.
 - Las dos pruebas E2E más largas tienen el triple de tiempo, para que no fallen con la máquina cargada.
 
-## 0.4.0 (2026-12-26)
+## 0.4.0 (2026-12-27)
 
 Cambia el aspecto de las pantallas de acceso. Sin cambios en el contrato HTTP, la base de datos, las rutas ni los textos.
 
@@ -229,7 +229,7 @@ Sin cambios en el contrato HTTP ni en la base de datos.
 - El selector desplegable de tema se reemplaza por un botón de icono (sol o luna) arriba a la derecha que alterna claro y oscuro. Ya no existe la opción «Sistema»: sin elección guardada se sigue al sistema y, tras elegir, se guarda en `localStorage` (clave `theme`).
 - `ThemeSelect` (`shared/ui/theme-select.tsx`) pasa a `ThemeToggle` (`shared/ui/theme-toggle.tsx`) y `texts.theme` solo tiene `light` y `dark`, con el texto accesible de la acción. Los E2E ya no usan `selectOption` para el tema.
 
-## 0.2.0 (2026-12-05)
+## 0.2.0 (2026-12-07)
 
 Facilita adaptar el componente a una app. Sin cambios en el contrato HTTP, la base de datos ni el comportamiento de seguridad (sesión, CSRF, límites, roles).
 
