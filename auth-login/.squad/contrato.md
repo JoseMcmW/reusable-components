@@ -144,7 +144,7 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
 - Exentos: métodos seguros (`GET`, `HEAD`, `OPTIONS`); los `GET` nunca cambian estado (el callback de Google se protege con `state`).
 
 ### Límite de intentos
-`@nestjs/throttler`, contadores en PostgreSQL (0.9.0): ventana deslizante, clave guardada como HMAC, compartidos entre instancias. Si no se puede contar, el pedido se rechaza con `500 INTERNAL_ERROR`. IP real con `TRUST_PROXY`. Respuesta `429 RATE_LIMITED` con `Retry-After`.
+`@nestjs/throttler`, contadores en PostgreSQL (0.9.0): ventana deslizante, clave guardada como HMAC, compartidos entre instancias. Si no se puede contar, el pedido se rechaza con `500 INTERNAL_ERROR` (los endpoints de Google, que son navegaciones, redirigen con `error=google_failed`). IP real con `TRUST_PROXY`. Respuesta `429 RATE_LIMITED` con `Retry-After`.
 
 | Endpoint | Límites |
 |---|---|
