@@ -287,7 +287,9 @@ test('the toast shows at the top center', async ({ page }) => {
   await expect(page.getByTestId('toast')).toHaveCount(1);
   await expect.poll(async () => (await toast(page).boundingBox())?.y).toBe(16);
   const box = (await toast(page).boundingBox())!;
-  expect(box.x + box.width / 2).toBeCloseTo(1280 / 2, -1);
+  // The page keeps room for a scrollbar, and everything in it is centered without that room
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(box.x + box.width / 2).toBeCloseTo(width / 2, -1);
 });
 
 test('the page does not move when the toast comes or goes', async ({ page }) => {
