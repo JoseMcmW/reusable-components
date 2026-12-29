@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
 const suite = process.env.SUITE ?? 'app';
 
 export default defineConfig({
-  // Serial: the tests share one API (in-memory rate limits) and one fake Google identity
+  // Serial: the tests share one API (rate limit counters) and one fake Google identity
   workers: 1,
   retries: 0,
   forbidOnly: Boolean(process.env.CI),

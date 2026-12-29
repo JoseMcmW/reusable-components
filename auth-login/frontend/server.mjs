@@ -27,12 +27,21 @@ const securityHeaders = {
   // (analytics, images, fonts) has to add it here
   'Content-Security-Policy': [
     "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
     "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",
   ].join('; '),
+  // For browsers without frame-ancestors
+  'X-Frame-Options': 'DENY',
+  // No window of another origin keeps a handle on this one, nor can another origin embed these files
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
   // Browsers ignore it over http. Only this host: its subdomains may not have https
   'Strict-Transport-Security': 'max-age=31536000',
   // The links of the emails carry a token in the URL: no other site may receive it

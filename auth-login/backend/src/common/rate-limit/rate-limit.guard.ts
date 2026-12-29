@@ -11,6 +11,13 @@ export class RateLimitExceededError extends AppError {
   }
 }
 
+/** The request could not be counted, so it is refused: see `DatabaseRateLimitStorage`. */
+export class RateLimitUnavailableError extends AppError {
+  constructor() {
+    super('INTERNAL_ERROR');
+  }
+}
+
 @Injectable()
 export class RateLimitGuard extends ThrottlerGuard {
   protected override async throwThrottlingException(

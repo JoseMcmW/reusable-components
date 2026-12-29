@@ -1,4 +1,4 @@
-# auth-login 0.8.0
+# auth-login 0.9.0
 
 Login listo para copiar a una app nueva, para no volver a planificarlo ni programarlo:
 
@@ -33,7 +33,7 @@ Versiones fijadas en `package-lock.json` al publicar la 0.1.0 (2026-12-05); la 0
 |---|---|
 | Node.js | 26.14.0 (`.nvmrc`; `engines`: `>=26.14 <27`), npm 11 |
 | TypeScript | 6.0.3 (`strict`; no usar 7: `@nestjs/swagger` 12 no lo admite) |
-| NestJS | 12.6.3 (ESM), `@nestjs/swagger` 12.1.3, `@nestjs/throttler` 6.8.0 |
+| NestJS | 12.6.3 (ESM), `@nestjs/swagger` 12.1.3, `@nestjs/throttler` 6.8.0, `helmet` 9.0.0 |
 | Prisma | 7.10.1 (la 8 es un cambio mayor y no está probada con este componente) |
 | PostgreSQL | 18.7 |
 | Zod | 4.6.7 |
@@ -197,7 +197,7 @@ Una sola plantilla, `.env.example`. El backend valida al arrancar y termina con 
 | `PORT` | `3000` | no | Puerto del backend |
 | `DATABASE_URL` | `postgresql://auth:auth@localhost:5432/auth_login` | sí | PostgreSQL |
 | `APP_URL` | `http://localhost:5173` | sí | Origen público del frontend: enlaces de correo, control de `Origin` y redirects |
-| `COOKIE_SECRET` | valor de desarrollo | sí | 32 caracteres o más; firma las cookies `csrf` y `oauth`. **Generá uno propio**: en producción, el de desarrollo no se acepta |
+| `COOKIE_SECRET` | valor de desarrollo | sí | 32 caracteres o más; firma las cookies `csrf` y `oauth` y las claves de los contadores del límite (cambiarlo los reinicia). **Generá uno propio**: en producción, el de desarrollo no se acepta |
 | `COOKIE_SECURE` | `false` | sí | `true` en producción (cookies `Secure` con prefijo `__Host-`) |
 | `TRUST_PROXY` | `false` | no | Número de proxies delante de la API (ver [avisos](#limitaciones-y-avisos)) |
 | `SESSION_TTL_DAYS` | `30` | no | Vencimiento absoluto de la sesión |
@@ -416,6 +416,7 @@ Raíz. `contract` va primero: `npm run build --workspaces` respeta ese orden. `o
     "@prisma/client": "~7.10.1",
     "argon2": "~0.45.2",
     "cookie-parser": "~1.4.7",
+    "helmet": "~9.0.0",
     "nodemailer": "~10.6.3",
     "openid-client": "~6.9.1",
     "reflect-metadata": "~0.2.2",
@@ -568,14 +569,18 @@ docker build -f frontend/Dockerfile --target prod --build-context workspace=. -t
   docker run --rm --env-file prod.env -e ADMIN_EMAIL=admin@tu-dominio.com -e ADMIN_PASSWORD=<contraseña> auth-api npm run seed:admin
   ```
 - **Web**: la imagen sirve solo los archivos estáticos en el puerto 8080 (con fallback de SPA). `/api` responde 404 ahí: el proxy o el hosting que va delante tiene que enviar `/api` a la API bajo el mismo dominio.
-- **Cabeceras de seguridad**: la imagen web envía las de abajo. `Content-Security-Policy` impide cargar código de otros sitios y mostrar el login dentro de otra página: si tu app usa analítica, imágenes o fuentes externas, agregá sus orígenes en `frontend/server.mjs` y en su prueba. `Permissions-Policy` bloquea cámara, micrófono y ubicación: sacá de ahí lo que tu app use. `Strict-Transport-Security` hace que el navegador recuerde por un año que ese dominio va siempre por HTTPS. Los estilos de Sonner (el aviso de error) van en la hoja de la app: el build quita el `<style>` que la librería inyecta al ejecutarse (`frontend/vite.config.ts`), así que la política no necesita `'unsafe-inline'`. Si servís los archivos con otro hosting, configurá ahí las mismas:
+- **Cabeceras de seguridad**: la imagen web envía las de abajo. `Content-Security-Policy` impide cargar código de otros sitios y mostrar el login dentro de otra página: si tu app usa analítica, imágenes o fuentes externas, agregá sus orígenes en `frontend/server.mjs` y en su prueba. `Permissions-Policy` bloquea cámara, micrófono y ubicación: sacá de ahí lo que tu app use. `Cross-Origin-Opener-Policy` corta el vínculo con ventanas de otros orígenes (si sumás un login por ventana emergente, revisalo) y `Cross-Origin-Resource-Policy` impide que otro origen incruste los archivos de la web (por ejemplo, el logo en un correo). `Strict-Transport-Security` hace que el navegador recuerde por un año que ese dominio va siempre por HTTPS. Los estilos de Sonner (el aviso de error) van en la hoja de la app: el build quita el `<style>` que la librería inyecta al ejecutarse (`frontend/vite.config.ts`), así que la política no necesita `'unsafe-inline'`. Si servís los archivos con otro hosting, configurá ahí las mismas:
   ```text
-  Content-Security-Policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
   Permissions-Policy: camera=(), geolocation=(), microphone=()
   Referrer-Policy: same-origin
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
   ```
+- **Cabeceras de la API**: las pone `helmet` (`backend/src/common/security/security-headers.ts`). `Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` sin cámara, micrófono, ubicación, pagos ni USB, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy` en `same-origin` y el resto de las que trae `helmet` por defecto. `Strict-Transport-Security` (un año, solo ese dominio) se envía únicamente con `NODE_ENV=production`. En desarrollo, `/api/docs` usa una política propia para que Swagger cargue.
 - **Compresión**: la imagen web comprime los textos con gzip y evita reenviar lo que el navegador ya tiene.
 - `docker run --env-file` toma las comillas como parte del valor: en ese archivo escribí `MAIL_FROM` sin comillas.
 
@@ -588,7 +593,6 @@ Antes de publicar:
   - `TRUST_PROXY` en `false` o con el número de saltos reales, no `true`.
 - Contraseña de base de datos real, SMTP real.
 - Las cabeceras de seguridad en la respuesta de las páginas, con los orígenes externos que use tu app.
-- Una sola instancia de la API (o cambiar el almacenamiento del límite de intentos).
 - Backups de PostgreSQL: son responsabilidad de la app. Para volver atrás, redesplegá la imagen anterior; Prisma no genera migraciones inversas, así que probá cada migración con un backup a mano.
 
 ## Limitaciones y avisos
@@ -598,9 +602,9 @@ Seguridad y operación:
 - **Google no está probado con credenciales reales.**
 - **`TRUST_PROXY=true` permite saltear los límites por IP**: la API cree cualquier `X-Forwarded-For` que mande el cliente. Por eso en producción no se acepta: usá el número de saltos (por ejemplo `1`).
 - Todos los límites dependen de la IP (sola o junto al email): no hay un tope global por email. Quien rote direcciones puede seguir disparando registros, reenvíos y recuperaciones.
-- Los contadores del límite están en memoria: una sola instancia, y se reinician con el proceso.
+- Los contadores del límite están en PostgreSQL (tabla `rate_limits`): se comparten entre instancias y sobreviven a un reinicio. Cada pedido limitado suma una escritura por cada límite del endpoint, y **si la base no puede contarlo, se rechaza** con `500` (en Google, vuelve al login con `google_failed`). Las filas vencidas se barren cada minuto.
 - La cola de tareas posteriores a la respuesta (correos y trabajo asociado) está en memoria y **no tiene tope**; un apagado normal la espera, una caída la pierde.
-- No hay limpieza periódica. Las sesiones vencidas de una persona se borran cuando vuelve a entrar: quedan solo las de quien no vuelve. De cada tipo de token queda como mucho uno por persona, aunque ya esté usado o vencido, hasta que pida otro.
+- No hay limpieza periódica de sesiones ni de tokens. Las sesiones vencidas de una persona se borran cuando vuelve a entrar: quedan solo las de quien no vuelve. De cada tipo de token queda como mucho uno por persona, aunque ya esté usado o vencido, hasta que pida otro.
 - Frontend y API deben compartir origen. No hay CORS; separar orígenes obliga a configurarlo con credenciales y revisar `SameSite`.
 - La sesión es tan segura como su configuración: en producción son imprescindibles HTTPS y `COOKIE_SECURE=true`.
 

@@ -111,7 +111,7 @@ model OAuthAccount {
 }
 ```
 
-Limpieza: una sesión vencida se borra al intentar usarla y cuando su dueño vuelve a entrar; los tokens de un tipo, al emitir otro. No hay job periódico: quedan las sesiones vencidas de quien no vuelve y, como mucho, un token de cada tipo por usuario (limitación documentada).
+Limpieza: una sesión vencida se borra al intentar usarla y cuando su dueño vuelve a entrar; los tokens de un tipo, al emitir otro. La tabla `rate_limits` (0.9.0: `key` con el HMAC del contador, `hits`, `blockedUntil`, `expiresAt`) la barre la API cada minuto. Para las sesiones y los tokens no hay job periódico: quedan las sesiones vencidas de quien no vuelve y, como mucho, un token de cada tipo por usuario (limitación documentada).
 
 ## Auth y permisos
 
@@ -144,7 +144,7 @@ Doble defensa en métodos que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`),
 - Exentos: métodos seguros (`GET`, `HEAD`, `OPTIONS`); los `GET` nunca cambian estado (el callback de Google se protege con `state`).
 
 ### Límite de intentos
-`@nestjs/throttler`, almacenamiento en memoria (una sola instancia; limitación documentada). IP real con `TRUST_PROXY`. Respuesta `429 RATE_LIMITED` con `Retry-After`.
+`@nestjs/throttler`, contadores en PostgreSQL (0.9.0): ventana deslizante, clave guardada como HMAC, compartidos entre instancias. Si no se puede contar, el pedido se rechaza con `500 INTERNAL_ERROR` (los endpoints de Google, que son navegaciones, redirigen con `error=google_failed`). IP real con `TRUST_PROXY`. Respuesta `429 RATE_LIMITED` con `Retry-After`.
 
 | Endpoint | Límites |
 |---|---|

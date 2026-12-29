@@ -4,6 +4,29 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 ## Sin publicar
 
+## 0.9.0 (2026-12-29)
+
+Sin cambios en el contrato HTTP ni en las rutas. **Hay una migración nueva** y cambian las cabeceras de la API y de la web: leé «Al actualizar».
+
+### Agregado
+
+- Tabla `rate_limits` (migración que solo agrega) para los contadores del límite de intentos.
+- Cabeceras de seguridad en la API con `helmet` 9.0: `Content-Security-Policy` con `default-src 'none'`, `X-Frame-Options`, `Permissions-Policy`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` y, en producción, `Strict-Transport-Security`.
+- En la imagen web: `script-src`, `style-src`, `font-src` y `connect-src` explícitos en la CSP, `X-Frame-Options`, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy`.
+
+### Cambiado
+
+- Los contadores del límite de intentos pasan de la memoria a PostgreSQL, con la clave guardada como HMAC: se comparten entre instancias y un reinicio ya no los borra. Los límites de cada endpoint no cambian.
+- Si la base no puede contar un pedido limitado, se rechaza con `500 INTERNAL_ERROR`; los endpoints de Google vuelven al login con `google_failed`.
+
+### Al actualizar
+
+- Instalá las dependencias (`npm ci`; con Docker, volvé a levantar `api` y `web`): se suma `helmet`.
+- **Aplicá la migración antes de publicar** (`npm run db:migrate -w backend`): sin la tabla, todos los endpoints con límite responden 500.
+- Si tenés tu propio esquema de Prisma, sumá el modelo `RateLimit` y creá la migración.
+- Si tu app carga algo de otro origen, o si otro origen usa archivos o respuestas de la tuya, sumalo en `frontend/server.mjs` (web) o en `backend/src/common/security/security-headers.ts` (API). Si tu app usa la cámara o el micrófono, revisá `Permissions-Policy`.
+- Si mantenés tu propio `app.setup.ts`, reemplazá el middleware de `nosniff` por `useSecurityHeaders`.
+
 ## 0.8.0 (2026-12-28)
 
 Sin cambios en el contrato HTTP, la base de datos ni las rutas. Cambian la forma del aviso de error y dónde se desplaza la página: leé «Al actualizar».

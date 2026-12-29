@@ -1,28 +1,30 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, Injectable } from '@nestjs/common';
 import type { Response } from 'express';
 import { CookiesService } from '../../../common/cookies/cookies.service.js';
-import { RateLimitExceededError } from '../../../common/rate-limit/rate-limit.guard.js';
+import { RateLimitExceededError, RateLimitUnavailableError } from '../../../common/rate-limit/rate-limit.guard.js';
 import { GoogleLoginService } from '../application/google-login.service.js';
 
 /**
  * The Google endpoints are page navigations: over the rate limit they redirect to the login page instead
- * of showing the JSON error. The guard has already set `Retry-After`.
+ * of showing the JSON error. The guard has already set `Retry-After`. The same when the request could not be
+ * counted (the database failed): it is refused as a failed sign-in.
  */
 @Injectable()
-@Catch(RateLimitExceededError)
+@Catch(RateLimitExceededError, RateLimitUnavailableError)
 export class GoogleRateLimitFilter implements ExceptionFilter {
   constructor(private readonly google: GoogleLoginService) {}
 
-  catch(_error: RateLimitExceededError, host: ArgumentsHost): void {
+  catch(error: RateLimitExceededError | RateLimitUnavailableError, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();
     response.setHeader('Cache-Control', 'no-store');
-    response.redirect(302, this.google.rateLimited().redirectUrl);
+    const refused = error instanceof RateLimitExceededError ? this.google.rateLimited() : this.google.unavailable();
+    response.redirect(302, refused.redirectUrl);
   }
 }
 
 /** The callback never leaves the pending sign-in behind, not even when it is refused. */
 @Injectable()
-@Catch(RateLimitExceededError)
+@Catch(RateLimitExceededError, RateLimitUnavailableError)
 export class GoogleCallbackRateLimitFilter extends GoogleRateLimitFilter {
   constructor(
     google: GoogleLoginService,
@@ -31,7 +33,7 @@ export class GoogleCallbackRateLimitFilter extends GoogleRateLimitFilter {
     super(google);
   }
 
-  override catch(error: RateLimitExceededError, host: ArgumentsHost): void {
+  override catch(error: RateLimitExceededError | RateLimitUnavailableError, host: ArgumentsHost): void {
     this.cookies.clear(host.switchToHttp().getResponse<Response>(), 'oauth');
     super.catch(error, host);
   }

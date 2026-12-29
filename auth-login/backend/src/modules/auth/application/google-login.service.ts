@@ -138,6 +138,11 @@ export class GoogleLoginService {
     return this.failure('google_rate_limited');
   }
 
+  /** Outcome of a navigation whose attempts could not be counted. */
+  unavailable(): GoogleRedirect {
+    return this.failure('google_failed');
+  }
+
   /** Applies the linking rules of the contract and opens the session. */
   private async signIn({ subject, email, emailVerified, hostedDomain }: GoogleIdentity): Promise<SignIn> {
     // A linked account is recognized by its subject, whatever its email is now
