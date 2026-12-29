@@ -15,7 +15,7 @@ module.exports = {
       from: {
         path: '^src/',
         // common/prisma wraps the client and app.module registers it
-        pathNot: ['^src/modules/[^/]+/data/', '^src/common/prisma/', '^src/generated/', '^src/app[.]module[.]ts$'],
+        pathNot: ['^src/modules/[^/]+/data/', '^src/common/rate-limit/data/', '^src/common/prisma/','^src/generated/', '^src/app[.]module[.]ts$'],
       },
       to: { path: ['(^|node_modules/)@?prisma(/|$)', '^src/generated/prisma/', '^src/common/prisma/'] },
     },

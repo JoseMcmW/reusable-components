@@ -82,3 +82,17 @@ model OAuthAccount {
   @@unique([userId, provider])
   @@map("oauth_accounts")
 }
+
+/// Rate limit counters, shared by every instance of the API. No relation: the key is opaque
+model RateLimit {
+  /// HMAC of the counter key: addresses and emails are never stored
+  key          String     @id
+  /// Expiry of each request counted in the window (at most limit + 1)
+  hits         DateTime[] @db.Timestamptz(3)
+  blockedUntil DateTime?  @db.Timestamptz(3)
+  /// From here on the row means nothing and is swept
+  expiresAt    DateTime   @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("rate_limits")
+}

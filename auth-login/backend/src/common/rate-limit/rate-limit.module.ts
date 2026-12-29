@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { normalizeIp, type ThrottlerOptions, ThrottlerModule } from '@nestjs/throttler';
+import { RateLimitRepository } from './data/rate-limit.repository.js';
 import { emailOfBody } from './rate-limit.guard.js';
+import { DatabaseRateLimitStorage } from './rate-limit.storage.js';
 import { RATE_LIMIT_KEY, RATE_LIMIT_SCOPES, type RateLimits, type RateLimitScope } from './rate-limit.js';
 
 const throttler = (name: RateLimitScope): ThrottlerOptions => ({
@@ -15,8 +17,21 @@ const throttler = (name: RateLimitScope): ThrottlerOptions => ({
   }),
 });
 
-/** In-memory counters: limits are per process (documented limitation, one instance). */
+@Module({ providers: [RateLimitRepository, DatabaseRateLimitStorage], exports: [DatabaseRateLimitStorage] })
+class RateLimitStorageModule {}
+
+/** Counters in PostgreSQL: a limit holds however many instances of the API there are. */
 @Module({
-  imports: [ThrottlerModule.forRoot({ throttlers: RATE_LIMIT_SCOPES.map(throttler), setHeaders: false })],
+  imports: [
+    ThrottlerModule.forRootAsync({
+      imports: [RateLimitStorageModule],
+      inject: [DatabaseRateLimitStorage],
+      useFactory: (storage: DatabaseRateLimitStorage) => ({
+        throttlers: RATE_LIMIT_SCOPES.map(throttler),
+        setHeaders: false,
+        storage,
+      }),
+    }),
+  ],
 })
 export class RateLimitModule {}
