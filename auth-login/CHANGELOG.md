@@ -8,8 +8,13 @@ Los cambios de este componente se registran acá. Las versiones siguen [SemVer](
 
 Sin cambios en el contrato HTTP, la base de datos, las rutas ni las dependencias.
 
+### Agregado
+
+- Suite E2E `prod`: prueba de humo contra la imagen de producción de la web que falla ante cualquier violación de la `Content-Security-Policy` en los recorridos que visita (registro, login, recuperación, tema, aviso de error y Google). Corre con `npm run test:e2e`. Si tu app carga algo de otro origen y lo sumaste a `frontend/server.mjs`, sigue pasando; si no, ahora lo vas a ver ahí.
+
 ### Cambiado
 
+- Las pruebas E2E que agrandaban el texto con un `<style>` inyectado lo hacen por el CSSOM, que la política permite.
 - Todos los correos usan una plantilla HTML común (`backend/src/modules/mail/templates/layout.ts`): nombre de marca, título, botón y el enlace para copiar, con tema claro y oscuro, sin imágenes ni recursos remotos. El texto plano suma el nombre y el título.
 - El correo "Ya tenés una cuenta" ofrece "Olvidé mi contraseña" como enlace aparte, en lugar de la dirección dentro del párrafo.
 - `scripts/rename.mjs` pone también el nombre de la app en los correos.

@@ -12,6 +12,7 @@ import {
   register,
   scrollToEnd,
   scrollTop,
+  setRootFontSize,
   settled,
   submitLogin,
   closeToast,
@@ -270,7 +271,7 @@ test('with very large text on a short screen, the toast leaves most of it free',
   await page.setViewportSize({ width: 568, height: 320 });
   await page.route(LOGIN, (route) => route.fulfill({ status: 500, json: {} }));
   await page.goto(paths.login);
-  await page.addStyleTag({ content: 'html { font-size: 32px }' });
+  await setRootFontSize(page, '32px');
   await submitLogin(page, newEmail('nobody'), WRONG);
   await expect(toast(page)).toBeVisible();
   // The entry animation scales the toast: measure it at rest
