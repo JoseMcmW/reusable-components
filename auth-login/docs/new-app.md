@@ -37,6 +37,7 @@ Después, arrancá como indica el [README](../README.md#instalación-y-arranque)
 | Pantalla de inicio y demás páginas con sesión | `frontend/src/app/private-pages.tsx` |
 | Ruta del inicio (por ejemplo `/dashboard`) | `paths.home` en `frontend/src/app/routes.ts` |
 | Cierre de sesión | `<LogoutButton />`, de `@/features/auth`, donde quieras |
+| Cambio de email | un enlace a `paths.changeEmail` donde la persona administre su cuenta (el de ejemplo está en `features/home`) |
 | Cómo lo reconocen los E2E | `e2e/support/home.ts` |
 | Nombre, lema y logo | `frontend/src/shared/content/brand.ts` (la imagen va en `frontend/public/`) |
 | Imagen del panel izquierdo del acceso (opcional) | `panelImage` en `brand.ts`; el archivo, en `frontend/public/` ([cómo se ve](../README.md#imagen-del-panel)) |
