@@ -45,6 +45,8 @@ export function Toaster() {
         mobileOffset={offset}
         style={style}
         closeButton
+        // No Alt+T of its own: Sonner would also add it to the name of the region
+        hotkey={[]}
         icons={{ error: <ToastIcon origin={origin} />, close: <CloseIcon className="size-4" /> }}
         containerAriaLabel={texts.common.notices}
         toastOptions={{ closeButtonAriaLabel: texts.common.closeNotice }}

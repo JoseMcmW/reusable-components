@@ -51,6 +51,15 @@ test('is announced by a live region that is already in the page', () => {
   expect(region).toHaveTextContent('boom');
 });
 
+test('adds no keyboard shortcut, neither to the page nor to the name of the region', () => {
+  render(<Toaster />);
+  show('boom');
+  expect(screen.getByRole('region', { name: texts.common.notices })).toBeInTheDocument();
+
+  fireEvent.keyDown(document, { key: 't', code: 'KeyT', altKey: true });
+  expect(document.body).toHaveFocus();
+});
+
 test('a persistent one waits to be closed, with a button for the keyboard', () => {
   render(<Toaster />);
   show('boom', { persist: true });

@@ -497,7 +497,7 @@ El lint del componente (`eslint.config.js`, `.dependency-cruiser.cjs` y sus depe
 | `backend/src/main.ts` | `import 'reflect-metadata'`, `NestFactory.create<NestExpressApplication>`, `configureApp(app)`, hooks de apagado y puerto desde `ConfigService`. Los tests importan `AppModule` desde `src/app.module.ts` y `configureApp` desde `src/app.setup.ts` |
 | `backend/prisma/schema.prisma` | Usá el `generator` y el `datasource` del componente (el código importa `src/generated/prisma/`; ajustá tus imports) y sumá sus enums y modelos a los tuyos |
 | `frontend/tsconfig.json` | Usá el del componente (alias `@`, tipos de Vite) y volvé a sumar tus opciones |
-| `frontend/vite.config.ts` | Sumá los plugins (`content`, `react`, `tailwindcss` y `msw` en modo `mock`), el alias `@`, `optimizeDeps`, el proxy `/api` y el bloque `test` |
+| `frontend/vite.config.ts` | Sumá los plugins (`content`, `react`, `tailwindcss`, `msw` en modo `mock` y `noInjectedStyles`, copiando `frontend/no-injected-styles.ts`), el alias `@`, `optimizeDeps`, el proxy `/api` y el bloque `test` |
 | `frontend/src/main.tsx` | Usá el del componente: importa `./index.css` y monta `app/App` (que ya trae `QueryClientProvider` y el router) |
 | `frontend/src/app/private-pages.tsx` y `router.tsx` | Tus páginas con sesión van en `private-pages.tsx`; las públicas, dentro de `PublicLayout` en `router.tsx` |
 | `frontend/src/index.css` | Si ya tenías uno, dejá primero el del componente (los `@import` y tokens) y tus estilos después |

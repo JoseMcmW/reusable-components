@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
-/* As a file: the CSP of server.mjs blocks the one Sonner adds at runtime (see vite.config.ts) */
+/* As a file: the CSP of server.mjs blocks the one Sonner adds at runtime (see no-injected-styles.ts) */
 @import 'sonner/dist/styles.css';
 
 /*

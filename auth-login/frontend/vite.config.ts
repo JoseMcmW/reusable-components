@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { msw } from 'msw/vite';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { noInjectedStyles } from './no-injected-styles.ts';
 import { brand } from './src/shared/content/brand.ts';
 import { texts } from './src/shared/content/texts.ts';
 
@@ -18,27 +19,6 @@ const content = (): Plugin => ({
       html.replace('%APP_LANG%', () => escapeHtml(texts.lang)).replace('%APP_TITLE%', () => escapeHtml(brand.title)),
   },
 });
-
-/**
- * Sonner adds its stylesheet with a <style> at runtime, which the CSP of server.mjs blocks: the build takes that call
- * out, and index.css imports the same sheet as a file. It stops the build if Sonner no longer does it that way.
- */
-const noInjectedStyles = (): Plugin => {
-  let removed = false;
-  return {
-    name: 'sonner-no-injected-styles',
-    apply: 'build',
-    transform(code, id) {
-      if (!id.endsWith('/sonner/dist/index.mjs')) return;
-      const stripped = code.replace(/^__insertCSS\(.*$/m, '');
-      removed = stripped !== code;
-      return { code: stripped, map: null };
-    },
-    buildEnd(error) {
-      if (!error && !removed) this.error('Sonner no longer injects its styles as expected: check it against the CSP');
-    },
-  };
-};
 
 export default defineConfig(({ mode }) => {
   // The single .env of the component lives in the workspace root (auth-login/)

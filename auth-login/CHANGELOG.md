@@ -14,7 +14,7 @@ Sin cambios en el contrato HTTP, la base de datos ni las rutas. Cambian la forma
 
 ### Cambiado
 
-- Los errores generales se muestran con Sonner (`sonner` 2.0), arriba al centro y encima de la página, en lugar del aviso acoplado al pie. Siguen de a uno, los que esperan no vencen y el resto dura 8 s (ahora el tiempo se detiene con el puntero encima o la pestaña oculta), y se cierran con su botón o con Escape. Un clic sobre el aviso ya no lo cierra, y los lectores de pantalla lo anuncian sin interrumpir (`polite`, antes `assertive`).
+- Los errores generales se muestran con Sonner (`sonner` 2.0), arriba al centro y encima de la página, en lugar del aviso acoplado al pie. Siguen de a uno, los que esperan no vencen y el resto dura 8 s (ahora el tiempo se detiene con el puntero encima o la pestaña oculta), y se cierran con su botón o con Escape. Un clic sobre el aviso ya no lo cierra, y los lectores de pantalla lo anuncian sin interrumpir (`polite`, antes `assertive`). El atajo Alt+T de Sonner queda desactivado.
 - La página se desplaza en la ventana, ya no en `#app-scroll`.
 - El build del frontend quita los estilos que Sonner inyecta al ejecutarse y usa su hoja como archivo, para no cambiar la `Content-Security-Policy`.
 
@@ -27,7 +27,7 @@ Sin cambios en el contrato HTTP, la base de datos ni las rutas. Cambian la forma
 - Instalá las dependencias (`npm ci`; con Docker, volvé a levantar el servicio `web`): se suma `sonner`.
 - Si tu código usaba `#app-scroll` para desplazar la página, usá la ventana (`window.scrollTo`, `<ScrollRestoration>`). Lo mismo en tus pruebas: `e2e/support/app.ts` ya no exporta `scroller` ni `scrollToStart`.
 - Agregá el texto `texts.common.notices` y `panelImage: ''` en `brand.ts` si mantenés esos archivos con tus valores.
-- Si cambiaste `AppShell.tsx`, `toaster.tsx` o `vite.config.ts`, resolvé el conflicto quedándote con `<Toaster />` de `App.tsx` y el plugin `noInjectedStyles`: sin él, la CSP bloquea los estilos del aviso.
+- Si cambiaste `AppShell.tsx`, `toaster.tsx` o `vite.config.ts`, resolvé el conflicto quedándote con `<Toaster />` de `App.tsx` y el plugin `noInjectedStyles` (`frontend/no-injected-styles.ts`): sin él, la CSP bloquea los estilos del aviso.
 - Si actualizás `sonner` y el build falla por sus estilos, revisá cómo los inyecta antes de tocar la CSP.
 - Los toques al aspecto del aviso van en las reglas `.ui-toaster` de `index.css`.
 

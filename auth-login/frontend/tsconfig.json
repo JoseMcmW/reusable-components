@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "server.test.ts", "vite.config.ts"]
+  "include": ["src", "server.test.ts", "vite.config.ts", "no-injected-styles.ts", "no-injected-styles.test.ts"]
 }
